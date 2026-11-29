@@ -1,0 +1,792 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TripDesk – Hotel Booking Assistant</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+:root{--bg:#0e0e10;--card:#17171a;--card2:#1e1e22;--ink:#f4f4f5;--muted:#9b9ba4;--line:#26262b;--line2:#34343b;--accent:#ffd43b;--accent-hover:#ffe270;--accent-ink:#141414;--ok:#4ade80;--err:#f87171;--radius:16px}
+*{box-sizing:border-box}
+html{color-scheme:dark}
+body{margin:0;font-family:Geist,"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;font-size:14px;color:var(--ink);-webkit-font-smoothing:antialiased;
+  background-color:var(--bg);
+  background-image:linear-gradient(rgba(255,255,255,.028) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.028) 1px,transparent 1px);
+  background-size:56px 56px;background-attachment:fixed}
+::selection{background:rgba(255,212,59,.35)}
+header.top{background:rgba(14,14,16,.78);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line);color:var(--ink);display:flex;align-items:center;justify-content:space-between;padding:0 24px;height:64px;position:sticky;top:0;z-index:20;gap:10px}
+.brand{font-weight:700;font-size:19px;display:flex;gap:10px;align-items:center;cursor:pointer;letter-spacing:-.4px}
+.brand-mark{width:30px;height:30px;border-radius:9px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-size:16px}
+.brand small{font-weight:500;color:var(--muted);font-size:12px;letter-spacing:0}
+header nav{display:flex;gap:8px}
+main{max-width:1280px;margin:0 auto;padding:36px 16px 90px}
+button{font:inherit;font-weight:500;font-size:13px;border:1px solid var(--line2);background:#1a1a1e;color:var(--ink);padding:9px 18px;border-radius:999px;cursor:pointer;white-space:nowrap;transition:background .15s,border-color .15s,transform .1s,color .15s}
+button:hover{background:#25252a;border-color:#45454d}
+button:active{transform:translateY(1px)}
+button:disabled{opacity:.55;cursor:default}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600;box-shadow:0 0 0 1px rgba(255,212,59,.2),0 6px 20px rgba(255,212,59,.12)}
+button.primary:hover{background:var(--accent-hover);border-color:var(--accent-hover)}
+button.danger{color:var(--err)}
+button.danger:hover{border-color:rgba(248,113,113,.5)}
+button.link{border:0;background:none;color:var(--muted);padding:0;font-weight:500}
+button.link:hover{color:var(--ink);background:none}
+.icon-btn{padding:6px 10px}
+a{color:var(--accent)}
+h1{font-size:34px;font-weight:600;margin:0;letter-spacing:-1.1px;line-height:1.1}
+h2{font-size:16px;font-weight:600;margin:0;letter-spacing:-.2px}
+h3{font-size:14px;font-weight:600;margin:0 0 10px}
+.muted{color:var(--muted);font-size:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:20px;margin-bottom:16px}
+.card-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.page-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:24px}
+.page-head h1+.muted{margin-top:8px;font-size:14px}
+.btn-row{display:flex;gap:8px;flex-wrap:wrap}
+.grid{display:grid;gap:14px}
+.g4{grid-template-columns:repeat(4,1fr)}.g3{grid-template-columns:repeat(3,1fr)}.g2{grid-template-columns:repeat(2,1fr)}
+.span2{grid-column:span 2}.span3{grid-column:span 3}.full{grid-column:1/-1}
+@media(max-width:800px){.g4,.g3{grid-template-columns:1fr 1fr}.span3{grid-column:1/-1}}
+@media(max-width:520px){.g4,.g3,.g2{grid-template-columns:1fr}.span2,.span3{grid-column:auto}h1{font-size:28px}}
+.fld{display:flex;flex-direction:column;gap:6px}
+.fld span{font-size:12px;color:var(--muted);font-weight:500}
+input,textarea,select{font:inherit;border:1px solid var(--line2);border-radius:10px;padding:9px 12px;background:#111114;color:var(--ink);width:100%;transition:border-color .15s,box-shadow .15s}
+input::placeholder,textarea::placeholder{color:#6b6b74}
+input:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(255,212,59,.15)}
+input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px}
+textarea{resize:vertical;min-height:64px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px}
+@media(max-width:700px){.stats{grid-template-columns:1fr 1fr}}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px 20px;position:relative}
+.stat::before{content:"";position:absolute;left:20px;top:20px;width:8px;height:8px;border-radius:50%;background:var(--dot)}
+.stat:nth-child(1){--dot:#ef4444}.stat:nth-child(2){--dot:#ec4899}.stat:nth-child(3){--dot:#f97316}.stat:nth-child(4){--dot:#ffd43b}
+.stat b{font-size:34px;font-weight:600;letter-spacing:-1px;display:block;margin:14px 0 2px;line-height:1.1}
+#search{border-radius:999px;padding:11px 18px;background:var(--card)}
+.table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--radius);background:var(--card)}
+table.list{width:100%;border-collapse:collapse}
+table.list th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);font-weight:500;padding:13px 16px;border-bottom:1px solid var(--line)}
+table.list td{padding:14px 16px;border-bottom:1px solid var(--line)}
+table.list tr:last-child td{border-bottom:0}
+table.list tr[data-action]:hover{background:var(--card2);cursor:pointer}
+.badge{display:inline-block;padding:5px 12px;border-radius:8px;font-size:12px;font-weight:600}
+.s-new{background:#2e2e34;color:#e4e4e7}.s-short{background:#ef4444;color:#fff}.s-quoted{background:#f97316;color:#1a1208}.s-sel{background:#ec4899;color:#fff}.s-booked{background:#ffd43b;color:#1a1608}.s-sent{background:#22c55e;color:#06170c}
+.tabs{display:flex;gap:4px;margin:18px 0 22px;overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px;width:fit-content;max-width:100%}
+.tab{border:0;background:none;padding:8px 18px;color:var(--muted);font-weight:500}
+.tab:hover{background:var(--card2);color:var(--ink)}
+.tab.active{background:var(--accent);color:var(--accent-ink);font-weight:600}
+.case-title{display:flex;align-items:center;gap:14px;margin-top:12px;flex-wrap:wrap}
+.drop{display:flex;flex-direction:column;align-items:center;gap:6px;border:1.5px dashed var(--line2);border-radius:var(--radius);padding:34px 16px;text-align:center;cursor:pointer;background:rgba(255,255,255,.015);transition:border-color .15s,background .15s}
+.drop:hover,.drop.over{border-color:var(--accent);background:rgba(255,212,59,.05)}
+.drop b{font-weight:600}
+.drop-ic{font-size:20px;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:var(--accent-ink);margin-bottom:6px}
+.engine{font-size:12px;font-weight:500;background:var(--card2);border:1px solid var(--line2);color:#fde68a;padding:5px 12px;border-radius:999px}
+.prog{display:flex;justify-content:space-between;gap:10px;padding:10px 14px;border-radius:10px;background:var(--card2);margin-top:8px;font-size:13px}
+.prog.ok b{color:var(--ok)}.prog.err b{color:var(--err)}
+.section-head{display:flex;justify-content:space-between;align-items:center;margin:26px 0 12px;gap:10px}
+.hc-top{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.hc-num{width:28px;height:28px;border-radius:8px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-weight:700;flex:none}
+.thumb{height:44px;width:70px;object-fit:cover;border-radius:8px;border:1px solid var(--line2);cursor:zoom-in}
+.hc-top .icon-btn{margin-left:auto}
+.src{font-size:11px;font-weight:500;padding:4px 10px;border-radius:999px;background:var(--card2);border:1px solid var(--line2);color:var(--muted)}
+.actionbar{position:sticky;bottom:0;background:rgba(14,14,16,.85);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid var(--line);display:flex;justify-content:flex-end;align-items:center;gap:12px;padding:14px 0;z-index:5;flex-wrap:wrap}
+.paper{background:#fff;color:#222;border:1px solid var(--line);border-radius:12px;padding:12px;overflow-x:auto}
+.select-box{margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+.chk{display:flex;gap:10px;align-items:center;padding:7px 0;cursor:pointer}
+.voucher-wrap{display:grid;grid-template-columns:minmax(300px,420px) 1fr;gap:16px;align-items:start}
+@media(max-width:1000px){.voucher-wrap{grid-template-columns:1fr}}
+.v-preview .btn-row{margin-bottom:12px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;align-items:center}
+.chip.active{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.bl{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;margin-bottom:8px;flex-wrap:wrap;background:var(--card2)}
+#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:100;display:flex;flex-direction:column;gap:8px;align-items:center}
+.t{background:#232328;border:1px solid var(--line2);color:var(--ink);padding:10px 18px;border-radius:999px;box-shadow:0 10px 30px rgba(0,0,0,.45);max-width:90vw;font-weight:500}
+.t.err{background:#3a1416;border-color:#7f1d1d;color:#fecaca}
+#lightbox{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center;z-index:90;padding:20px;cursor:zoom-out}
+#lightbox img{max-width:100%;max-height:100%;border-radius:10px}
+.empty{text-align:center;padding:44px 16px;color:var(--muted)}
+.logo-prev{max-height:60px;border:1px solid var(--line2);border-radius:8px;padding:4px;background:#fff;width:fit-content}
+.hint{background:rgba(255,212,59,.06);border:1px solid rgba(255,212,59,.22);border-radius:12px;padding:12px 14px;font-size:13px;margin-bottom:14px;line-height:1.55;color:#e9e3cc}
+::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:#2c2c32;border-radius:10px;border:2px solid var(--bg)}::-webkit-scrollbar-track{background:transparent}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand" data-action="home"><span class="brand-mark">✦</span>TripDesk <small>Hotel booking assistant</small></div>
+  <nav><button data-action="home">Dashboard</button><button data-action="settings">⚙ Settings</button></nav>
+</header>
+<main id="app"></main>
+<div id="toast"></div>
+<div id="lightbox"><img alt=""></div>
+<datalist id="meals"><option>BREAKFAST</option><option>Room Only</option><option>Not available</option><option>Breakfast + Dinner</option><option>All Meals</option></datalist>
+
+<script>
+/* ================= Utilities ================= */
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4);
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const pad = n => String(n).padStart(2, '0');
+const isoOf = (y, m, d) => `${y}-${pad(m)}-${pad(d)}`;
+const todayISO = () => { const d = new Date(); return isoOf(d.getFullYear(), d.getMonth() + 1, d.getDate()); };
+const ordinal = n => { const s = ['th','st','nd','rd'], v = n % 100; return s[(v - 20) % 10] || s[v] || s[0]; };
+const supOrd = s => esc(s).replace(/(\d)(st|nd|rd|th)\b/gi, '$1<sup>$2</sup>');
+function parts(iso) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? [+m[1], +m[2], +m[3]] : null; }
+function fmtShort(iso) { const p = parts(iso); return p ? `${pad(p[2])}-${MONTHS[p[1]-1]}` : (iso || ''); }
+function fmtLong(iso) { const p = parts(iso); return p ? `${p[2]}<sup>${ordinal(p[2])}</sup> ${MONTHS[p[1]-1]} ${p[0]}` : esc(iso || ''); }
+function fmtPlain(iso) { const p = parts(iso); return p ? `${pad(p[2])} ${MONTHS[p[1]-1]} ${p[0]}` : (iso || ''); }
+function nightsBetween(a, b) { const pa = parts(a), pb = parts(b); if (!pa || !pb) return ''; const n = Math.round((Date.UTC(pb[0], pb[1]-1, pb[2]) - Date.UTC(pa[0], pa[1]-1, pa[2])) / 864e5); return n > 0 ? n : ''; }
+const inr = n => (n === '' || n == null || isNaN(n)) ? 'On request' : 'INR ' + Number(n).toLocaleString('en-IN');
+const monIdx = s => MONTHS.findIndex(m => m.toLowerCase() === String(s).slice(0, 3).toLowerCase());
+function withYear(d, mo, y) {
+  if (y) { y = +y; if (y < 100) y += 2000; return isoOf(y, mo + 1, d); }
+  const now = new Date(); let yr = now.getFullYear();
+  if (new Date(yr, mo, d) < new Date(now.getFullYear(), now.getMonth(), now.getDate() - 30)) yr++;
+  return isoOf(yr, mo + 1, d);
+}
+function toISO(s) {
+  if (!s) return ''; s = String(s).trim(); let m;
+  if ((m = s.match(/^(\d{4})-(\d{2})-(\d{2})/))) return m[0];
+  if ((m = s.match(/\b(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})\b/))) { let y = +m[3]; if (y < 100) y += 2000; return isoOf(y, +m[2], +m[1]); }
+  if ((m = s.match(/\b(\d{1,2})(?:st|nd|rd|th)?[\s,\-]*([A-Za-z]{3,9})\.?[\s,'’\-]*(\d{4}|\d{2}(?!\d))?/))) { const mo = monIdx(m[2]); if (mo >= 0) return withYear(+m[1], mo, m[3]); }
+  if ((m = s.match(/\b([A-Za-z]{3,9})\.?[\s\-]+(\d{1,2})(?:st|nd|rd|th)?[\s,'’]*(\d{4})?/))) { const mo = monIdx(m[1]); if (mo >= 0) return withYear(+m[2], mo, m[3]); }
+  return '';
+}
+const num = v => { if (v === '' || v == null) return ''; const n = Number(String(v).replace(/[^\d.]/g, '')); return isNaN(n) || String(v).replace(/[^\d.]/g, '') === '' ? '' : n; };
+function timeAgo(t) { const s = (Date.now() - t) / 1000; if (s < 60) return 'just now'; if (s < 3600) return Math.floor(s / 60) + ' min ago'; if (s < 86400) return Math.floor(s / 3600) + ' h ago'; return Math.floor(s / 86400) + ' d ago'; }
+function phoneDigits(p) { let d = String(p || '').replace(/\D/g, ''); if (d.length === 10) d = '91' + d; return d; }
+function toast(msg, type) { const t = document.createElement('div'); t.className = 't ' + (type || ''); t.textContent = msg; $('#toast').appendChild(t); setTimeout(() => t.remove(), type === 'err' ? 6000 : 3500); }
+function download(href, name) { const a = document.createElement('a'); a.href = href; a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
+const safeName = s => String(s || 'file').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '_').slice(0, 60) || 'file';
+
+/* ================= Storage ================= */
+const DEFAULT_SETTINGS = { agencyName: 'Travel & Destinations', logo: '', agentName: '', agentPhone: '', officePhone: '', agencyEmail: '', nationality: 'IND', checkInTime: '03:00 PM', checkOutTime: '12:00 PM', occupancyLabel: 'Single Occupancy', geminiKey: '', geminiModel: 'gemini-2.5-flash' };
+let S = loadSettings();
+function loadSettings() { try { return { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem('td_settings') || '{}') }; } catch { return { ...DEFAULT_SETTINGS }; } }
+function saveSettings() { try { localStorage.setItem('td_settings', JSON.stringify(S)); } catch (e) { toast("Couldn't save settings: " + e.message, 'err'); } }
+
+const DB = {
+  db: null,
+  open() { return new Promise((res, rej) => { const r = indexedDB.open('tripdesk', 1); r.onupgradeneeded = () => r.result.createObjectStore('cases', { keyPath: 'id' }); r.onsuccess = () => { this.db = r.result; res(); }; r.onerror = () => rej(r.error); }); },
+  req(mode, fn) { return new Promise((res, rej) => { const r = fn(this.db.transaction('cases', mode).objectStore('cases')); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); },
+  all() { return this.req('readonly', s => s.getAll()); },
+  put(c) { c.updatedAt = Date.now(); return this.req('readwrite', s => s.put(c)).catch(e => toast('Save error: ' + e.message, 'err')); },
+  del(id) { return this.req('readwrite', s => s.delete(id)); },
+  clear() { return this.req('readwrite', s => s.clear()); }
+};
+const saveTimers = {};
+function saveSoon(c) { clearTimeout(saveTimers[c.id]); saveTimers[c.id] = setTimeout(() => DB.put(c), 400); }
+
+/* ================= State ================= */
+let cases = [];
+let view = { name: 'dashboard', caseId: null, tab: 'req', voucherId: null, q: '' };
+const cur = () => cases.find(c => c.id === view.caseId);
+
+function newCase(req = {}) {
+  return { id: uid(), createdAt: Date.now(), updatedAt: Date.now(),
+    req: { name: '', phone: '', email: '', destination: '', checkIn: '', checkOut: '', adults: 2, children: 0, rooms: 1, budget: '', notes: '', ...req },
+    hotels: [], quoteGenerated: false, vouchers: [] };
+}
+function newHotel(c, h = {}) {
+  return { id: uid(), hotelName: '', address: '', checkIn: c.req.checkIn || '', checkOut: c.req.checkOut || '', mealPlan: '', roomType: '', price: '', cancellation: '', selected: false, shot: null, source: 'manual', ...h };
+}
+function status(c) {
+  if (c.vouchers.some(v => v.sentAt)) return ['Voucher Sent', 's-sent'];
+  if (c.vouchers.length) return ['Booked', 's-booked'];
+  if (c.hotels.some(h => h.selected)) return ['Selected', 's-sel'];
+  if (c.quoteGenerated) return ['Quoted', 's-quoted'];
+  if (c.hotels.length) return ['Shortlisting', 's-short'];
+  return ['New', 's-new'];
+}
+
+/* ================= Rendering ================= */
+function render() {
+  const app = $('#app');
+  if (view.name === 'settings') app.innerHTML = settingsHTML();
+  else if (view.name === 'case' && cur()) app.innerHTML = caseHTML(cur());
+  else { view.name = 'dashboard'; app.innerHTML = dashHTML(); }
+}
+
+function dashHTML() {
+  const cnt = k => cases.filter(c => status(c)[0] === k).length;
+  return `
+  <div class="page-head"><div><h1>Customer Requests</h1><div class="muted">Each customer's requirement, hotels, quotation and voucher in one place</div></div>
+    <div class="btn-row"><button data-action="sample">Load sample data</button><button class="primary" data-action="new-case">+ New Request</button></div></div>
+  <div class="stats">
+    <div class="stat"><b>${cases.length}</b><span class="muted">Total requests</span></div>
+    <div class="stat"><b>${cnt('New') + cnt('Shortlisting')}</b><span class="muted">Quotation pending</span></div>
+    <div class="stat"><b>${cnt('Quoted') + cnt('Selected')}</b><span class="muted">Awaiting reply / booking</span></div>
+    <div class="stat"><b>${cnt('Booked') + cnt('Voucher Sent')}</b><span class="muted">Booked</span></div>
+  </div>
+  <input id="search" placeholder="Search by customer, phone or destination…" value="${esc(view.q)}" style="margin-bottom:12px">
+  <div class="table-wrap"><table class="list"><thead><tr><th>Customer</th><th>Destination</th><th>Dates</th><th>Hotels</th><th>Status</th><th>Updated</th><th></th></tr></thead>
+  <tbody id="caseTable">${caseRows()}</tbody></table></div>`;
+}
+function caseRows() {
+  const q = view.q.toLowerCase();
+  const list = cases.filter(c => !q || JSON.stringify(c.req).toLowerCase().includes(q)).sort((a, b) => b.updatedAt - a.updatedAt);
+  if (!list.length) return `<tr><td colspan="7" class="empty">${cases.length ? 'No matching requests' : 'No requests yet. Click <b>+ New Request</b> or load the sample data.'}</td></tr>`;
+  return list.map(c => { const [st, cls] = status(c); return `<tr data-action="open" data-id="${c.id}">
+    <td><b>${esc(c.req.name || '(No name)')}</b><div class="muted">${esc(c.req.phone)}</div></td>
+    <td>${esc(c.req.destination || '-')}</td>
+    <td>${c.req.checkIn ? fmtShort(c.req.checkIn) + ' → ' + fmtShort(c.req.checkOut) : '-'}</td>
+    <td>${c.hotels.length}</td><td><span class="badge ${cls}">${st}</span></td>
+    <td class="muted">${timeAgo(c.updatedAt)}</td>
+    <td><button class="icon-btn" data-action="del-case" data-id="${c.id}" title="Delete">🗑</button></td></tr>`; }).join('');
+}
+
+function caseHTML(c) {
+  const [st, cls] = status(c);
+  const tabs = [['req', '1. Requirement'], ['hotels', `2. Hotels & Quotation (${c.hotels.length})`], ['voucher', `3. Booking & Voucher (${c.vouchers.length})`]];
+  const body = view.tab === 'hotels' ? hotelsHTML(c) : view.tab === 'voucher' ? voucherTabHTML(c) : reqHTML(c);
+  return `<button class="link" data-action="home">← All requests</button>
+  <div class="case-title"><h1 id="caseName">${esc(c.req.name || 'New customer')}</h1><span class="badge ${cls}">${st}</span></div>
+  <div class="tabs">${tabs.map(([k, l]) => `<button class="tab ${view.tab === k ? 'active' : ''}" data-action="tab" data-tab="${k}">${l}</button>`).join('')}</div>
+  ${body}`;
+}
+
+function reqHTML(c) {
+  const f = (label, key, type = 'text', cls = '') => `<label class="fld ${cls}"><span>${label}</span><input type="${type}" data-bind="${key}" value="${esc(c.req[key])}" ${type === 'number' ? 'min="0"' : ''}></label>`;
+  return `<div class="card"><div class="card-head"><h2>Customer requirement</h2><span class="muted" id="reqNights">${nightsBetween(c.req.checkIn, c.req.checkOut) ? nightsBetween(c.req.checkIn, c.req.checkOut) + ' nights' : ''}</span></div>
+  <div class="grid g4">
+    ${f('Customer Name', 'name', 'text', 'span2')}${f('Phone (WhatsApp)', 'phone', 'tel')}${f('Email', 'email', 'email')}
+    ${f('Destination / Area', 'destination', 'text', 'span2')}${f('Check In', 'checkIn', 'date')}${f('Check Out', 'checkOut', 'date')}
+    ${f('Adults', 'adults', 'number')}${f('Children', 'children', 'number')}${f('Rooms', 'rooms', 'number')}${f('Budget / night', 'budget')}
+    <label class="fld full"><span>Notes (preferences, location, etc.)</span><textarea data-bind="notes">${esc(c.req.notes)}</textarea></label>
+  </div></div>
+  <div class="actionbar"><button class="primary" data-action="tab" data-tab="hotels">Next: Hotels →</button></div>`;
+}
+
+function engineLabel() { return S.geminiKey ? '✨ Gemini AI extraction' : '🔤 OCR (free, offline). Add a Gemini key in Settings for better accuracy'; }
+function dropHTML(kind, title, sub) {
+  return `<label class="drop" data-drop="${kind}"><input type="file" accept="image/*" multiple data-upload="${kind}" hidden>
+    <div class="drop-ic">⬆</div><b>${title}</b><div class="muted">${sub}</div></label><div id="progress-${kind}"></div>`;
+}
+
+function hotelsHTML(c) {
+  return `<div class="card"><div class="card-head"><h2>Upload hotel screenshots</h2><span class="engine">${engineLabel()}</span></div>
+    ${dropHTML('hotel', 'Drop screenshots here, click to choose, or paste with Ctrl+V', 'Google Maps, MakeMyTrip, Goibibo, Booking.com: upload several at once. If one screenshot shows several hotels, each one gets its own form.')}
+  </div>
+  <div class="section-head"><h2>Hotel details: review and edit</h2><button data-action="add-hotel">+ Add manually</button></div>
+  <div id="hotelForms">${c.hotels.length ? c.hotels.map((h, i) => hotelCard(h, i)).join('') : '<div class="card empty">Upload screenshots and an editable form for each hotel will appear here.</div>'}</div>
+  ${c.hotels.length ? `<div class="actionbar"><span class="muted">All good? Press Enter in any field, or</span><button class="primary" data-action="gen-quote">Generate Quotation ⏎</button></div>` : ''}
+  <div id="quoteOut">${c.quoteGenerated && c.hotels.length ? quoteCardHTML(c) : ''}</div>`;
+}
+function hotelCard(h, i) {
+  const f = (label, k, type = 'text', cls = '') => `<label class="fld ${cls}"><span>${label}</span><input type="${type}" data-hotel="${h.id}" data-k="${k}" value="${esc(h[k])}" ${k === 'mealPlan' ? 'list="meals"' : ''}></label>`;
+  const src = { ai: '✨ Extracted by AI', ocr: '🔤 Extracted by OCR: please double-check', manual: '✍ Manual', sample: 'Sample' }[h.source] || '';
+  return `<div class="card"><div class="hc-top"><div class="hc-num">${i + 1}</div>
+    ${h.shot ? `<img class="thumb" src="${h.shot}" data-action="zoom" title="View screenshot">` : ''}<span class="src">${src}</span>
+    <button class="icon-btn" data-action="del-hotel" data-id="${h.id}" title="Remove">🗑</button></div>
+    <div class="grid g4">
+      ${f('Hotel Name', 'hotelName', 'text', 'span2')}${f('Address', 'address', 'text', 'span2')}
+      ${f('Check In', 'checkIn', 'date')}${f('Check Out', 'checkOut', 'date')}${f('Meal Plan', 'mealPlan')}${f('Room Type', 'roomType')}
+      ${f('Tariff / Room / Night (INR incl. taxes)', 'price', 'number')}${f('Cancellation Policy', 'cancellation', 'text', 'span3')}
+    </div></div>`;
+}
+
+function quoteHTML(c) {
+  const th = 'border:1px solid #bfbfbf;padding:8px 10px;background:#f2f2f2;font-weight:700;text-align:center;font-size:13px;color:#222;';
+  const td = 'border:1px solid #bfbfbf;padding:8px 10px;font-size:13px;vertical-align:middle;color:#222;';
+  const rows = c.hotels.map(h => `<tr>
+    <td style="${td}font-weight:700;color:#1f3864;">${esc(h.hotelName)}</td>
+    <td style="${td}font-size:12px;max-width:220px;">${esc(h.address)}</td>
+    <td style="${td}text-align:center;white-space:nowrap;">${fmtShort(h.checkIn)}</td>
+    <td style="${td}text-align:center;white-space:nowrap;">${fmtShort(h.checkOut)}</td>
+    <td style="${td}text-align:center;">${esc(h.mealPlan || '-')}</td>
+    <td style="${td}">${esc(h.roomType)}</td>
+    <td style="${td}text-align:center;"><span style="background:#ffff00;font-weight:700;padding:2px 5px;white-space:nowrap;">${inr(h.price)}</span></td>
+    <td style="${td}text-align:center;color:#e0413a;font-weight:700;">${supOrd(h.cancellation || '-')}</td></tr>`).join('');
+  return `<table style="border-collapse:collapse;width:100%;font-family:Calibri,Arial,sans-serif;background:#fff;">
+    <thead><tr><th style="${th}">Hotel</th><th style="${th}">Address</th><th style="${th}">Check In</th><th style="${th}">Check Out</th><th style="${th}">Meal Plan</th><th style="${th}">Room Type</th>
+    <th style="${th}max-width:150px;">Tariff Per Room Per Night <span style="background:#00ff00;">(${esc(S.occupancyLabel)})</span> Including Taxes</th><th style="${th}">Cancellation Policy</th></tr></thead>
+    <tbody>${rows}</tbody></table>`;
+}
+function quoteEmailHTML(c) {
+  const p = 'font-family:Calibri,Arial,sans-serif;font-size:14px;color:#222;margin:0 0 10px;';
+  return `<p style="${p}">Dear ${esc(c.req.name || 'Sir/Madam')},</p><p style="${p}">Greetings from ${esc(S.agencyName)}! As per your requirement, please find the hotel options below:</p>
+    ${quoteHTML(c)}<p style="${p}margin-top:12px;">Kindly confirm your preferred option so that we can proceed with the booking.</p>
+    <p style="${p}">Regards,<br>${esc(S.agentName)}<br>${esc(S.agencyName)}<br>${esc(S.agentPhone)}</p>`;
+}
+function quoteText(c) {
+  const n = c.req.name ? ' ' + c.req.name : '';
+  let t = `Dear${n},\nGreetings from ${S.agencyName}! Here are your hotel options:\n`;
+  c.hotels.forEach((h, i) => {
+    t += `\n*${i + 1}. ${h.hotelName}*\n📍 ${h.address}\n📅 ${fmtShort(h.checkIn)} → ${fmtShort(h.checkOut)}\n🛏 ${h.roomType || '-'} | 🍳 ${h.mealPlan || '-'}\n💰 ${inr(h.price)} per room/night (incl. taxes)\n${h.cancellation ? '✅ ' + h.cancellation + '\n' : ''}`;
+  });
+  return t + `\nKindly reply with your preferred option number.\n— ${S.agentName || S.agencyName}`;
+}
+function quoteCardHTML(c) {
+  return `<div class="card"><div class="card-head"><h2>Quotation: send to customer</h2>
+    <div class="btn-row"><button data-action="q-copy" title="Copies the formatted table. Paste it into Gmail or Outlook">📋 Copy for Email</button><button data-action="q-mail">✉ Gmail</button><button data-action="q-img">🖼 Image (WhatsApp)</button><button data-action="q-wa">💬 WhatsApp text</button><button data-action="q-pdf">📄 PDF</button></div></div>
+    <div class="paper" id="quoteRender">${quoteHTML(c)}</div>
+    <div class="select-box"><h3>Which hotel did the customer choose? (tick to mark)</h3>
+      ${c.hotels.map(h => `<label class="chk"><input type="checkbox" data-select="${h.id}" ${h.selected ? 'checked' : ''}> <b>${esc(h.hotelName || 'Hotel')}</b> <span class="muted">${fmtShort(h.checkIn)} → ${fmtShort(h.checkOut)} · ${inr(h.price)}</span></label>`).join('')}
+      <div style="margin-top:10px"><button class="primary" data-action="tab" data-tab="voucher">Book & create voucher →</button></div></div></div>`;
+}
+
+function voucherTabHTML(c) {
+  const sel = c.hotels.filter(h => h.selected);
+  const v = c.vouchers.find(x => x.id === view.voucherId) || c.vouchers[c.vouchers.length - 1];
+  const q = h => encodeURIComponent(`${h.hotelName} ${h.address.split(',').slice(-2).join(' ')}`);
+  return `<div class="card"><div class="card-head"><h2>1. Make the booking</h2></div>
+    ${sel.length ? sel.map(h => `<div class="bl"><div><b>${esc(h.hotelName)}</b><div class="muted">${fmtShort(h.checkIn)} → ${fmtShort(h.checkOut)} · ${esc(h.roomType)} · ${inr(h.price)}</div></div>
+      <div class="btn-row"><a href="https://www.google.com/search?q=${q(h)}+makemytrip" target="_blank" rel="noopener"><button>Find on MakeMyTrip ↗</button></a><a href="https://www.google.com/search?q=${q(h)}+goibibo" target="_blank" rel="noopener"><button>Find on Goibibo ↗</button></a></div></div>`).join('')
+      : `<div class="hint">No hotel is marked as selected in step 2. That's fine: you can upload the booking screenshot directly.</div>`}
+  </div>
+  <div class="card"><div class="card-head"><h2>2. Upload the booking confirmation screenshot</h2><span class="engine">${engineLabel()}</span></div>
+    ${dropHTML('booking', 'Drop, click or paste (Ctrl+V) the booking confirmation screenshot', 'Booking ID, dates, guests, room type and meal plan are filled into the voucher automatically')}
+    <div style="margin-top:10px"><button data-action="blank-voucher">+ Create voucher without a screenshot</button></div>
+  </div>
+  ${v ? `<div class="chips"><b>Vouchers:</b> ${c.vouchers.map((x, i) => `<button class="chip ${x.id === v.id ? 'active' : ''}" data-action="pick-voucher" data-id="${x.id}">${i + 1}. ${esc(x.hotelName || 'Voucher')}${x.sentAt ? ' ✓' : ''}</button>`).join('')}</div>${voucherEditor(v)}` : ''}`;
+}
+function voucherEditor(v) {
+  const f = (label, k, type = 'text', cls = '') => `<label class="fld ${cls}"><span>${label}</span><input type="${type}" data-voucher="${v.id}" data-k="${k}" value="${esc(v[k])}" ${type === 'number' ? 'min="0"' : ''}></label>`;
+  const ta = (label, k) => `<label class="fld full"><span>${label}</span><textarea data-voucher="${v.id}" data-k="${k}">${esc(v[k])}</textarea></label>`;
+  return `<div class="voucher-wrap"><div class="card"><div class="card-head"><h2>Voucher details</h2>${v.shot ? `<img class="thumb" src="${v.shot}" data-action="zoom" title="View booking screenshot">` : ''}</div>
+    <div class="grid g2">
+      ${f('Hotel Name', 'hotelName', 'text', 'full')}${ta('Hotel Address', 'hotelAddress')}
+      ${f('Check In', 'checkIn', 'date')}${f('Check Out', 'checkOut', 'date')}
+      ${f('Lead Pax', 'leadPax')}${f('Room Type', 'roomType')}
+      ${f('Rooms', 'rooms', 'number')}${f('Meal', 'meal')}${f('Adults', 'adults', 'number')}${f('Child', 'child', 'number')}
+      ${f('Booking Confirmation No.', 'confirmationNo', 'text', 'full')}
+      ${f('Status', 'status')}${f('Nationality', 'nationality')}${f('Agent Reference', 'agentRef')}${f('Voucher Issue Date', 'issueDate', 'date')}
+      ${ta('Guest Details (one name per line)', 'guests')}
+    </div></div>
+    <div class="v-preview"><div class="btn-row"><button class="primary" data-action="v-print">🖨 Print</button><button data-action="v-pdf">📄 Download PDF</button><button data-action="v-gmail">✉ Gmail + PDF</button><button data-action="v-mail">Email app</button>
+      <button data-action="v-sent">${v.sentAt ? '✓ Sent' : 'Mark as sent'}</button><button class="danger" data-action="del-voucher" data-id="${v.id}" title="Delete voucher">🗑</button></div>
+      <div class="paper" id="voucherRender">${voucherHTML(v)}</div></div></div>`;
+}
+
+function voucherHTML(v) {
+  const nights = nightsBetween(v.checkIn, v.checkOut);
+  const cell = 'border:1px solid #333;padding:6px 8px;font-size:12px;';
+  const head = cell + 'text-align:center;font-weight:700;font-size:11px;letter-spacing:.3px;';
+  const label = 'font-weight:700;font-size:11px;letter-spacing:.3px;margin:16px 0 6px;';
+  const guests = String(v.guests || '').split('\n').map(s => s.trim()).filter(Boolean);
+  const logo = S.logo ? `<img src="${S.logo}" style="max-height:64px;max-width:240px;" alt="">` : `<div style="font-size:15px;font-weight:700;color:#3a8fc7;letter-spacing:.5px;">${esc(S.agencyName)}</div>`;
+  return `<div style="font-family:Calibri,'Segoe UI',Arial,sans-serif;color:#222;font-size:13px;width:100%;max-width:760px;margin:0 auto;background:#fff;padding:20px 26px;box-sizing:border-box;line-height:1.45;">
+    <div style="text-align:center;">${logo}</div>
+    <div style="text-align:center;font-weight:700;font-size:17px;text-decoration:underline;margin:18px 0 22px;">Accommodation Voucher</div>
+    <div style="color:#e6a700;font-weight:700;font-size:21px;">${esc(v.hotelName || 'Hotel Name')}</div>
+    <div style="color:#2e9e3f;font-weight:700;margin:6px 0 14px;">${esc(v.hotelAddress)}</div>
+    <div>Check In: ${fmtLong(v.checkIn)}</div><div>Check Out: ${fmtLong(v.checkOut)}</div>
+    <div style="${label}">CONFIRMATION DETAILS</div>
+    <table style="border-collapse:collapse;width:100%;"><tr><td style="${head}width:22%">LEAD PAX</td><td style="${head}width:22%">ROOM TYPE</td><td style="${head}">NIGHTS</td><td style="${head}">ROOMS</td><td style="${head}">ADULTS</td><td style="${head}">CHILD</td><td style="${head}">MEAL</td></tr>
+    <tr><td style="${cell}">1. ${esc(v.leadPax)}</td><td style="${cell}text-align:center;">${esc(v.roomType)}</td><td style="${cell}text-align:center;">${nights}</td><td style="${cell}text-align:center;">${esc(v.rooms)}</td><td style="${cell}text-align:center;">${esc(v.adults)}</td><td style="${cell}text-align:center;">${esc(v.child)}</td><td style="${cell}text-align:center;">${esc(v.meal)}</td></tr></table>
+    <div style="${label}">BOOKING INFORMATION</div>
+    <table style="border-collapse:collapse;width:100%;">
+      ${[['Status', esc(v.status)], ['Nationality', esc(v.nationality)], ['Agent Reference', esc(v.agentRef)], ['Voucher Issue Date', fmtLong(v.issueDate)], ['Booking Confirmation No.', esc(v.confirmationNo)]]
+        .map(([k, val]) => `<tr><td style="${cell}width:50%;">${k}</td><td style="${cell}">${val}</td></tr>`).join('')}</table>
+    <div style="${label}">GUEST DETAILS</div>
+    <div style="font-size:12px;">${guests.map((g, i) => `${i + 1}. ${esc(g)}`).join('<br>')}</div>
+    <div style="border-top:1px dashed #555;margin:16px 0 10px;"></div>
+    <div style="font-weight:700;font-size:11px;letter-spacing:.3px;margin-bottom:10px;">EMERGENCY CONTACT</div>
+    <div style="font-size:12px;">Agent Contact Number: ${esc(S.agentPhone)}<br>Office Contact Number: ${esc(S.officePhone)}</div>
+    <div style="font-size:12px;margin-top:12px;">Standard Time:<br>Check In: ${esc(S.checkInTime)}<br>Check Out: ${esc(S.checkOutTime)}</div>
+  </div>`;
+}
+
+function settingsHTML() {
+  const f = (label, k, type = 'text', cls = '') => `<label class="fld ${cls}"><span>${label}</span><input type="${type}" data-set="${k}" value="${esc(S[k])}"></label>`;
+  return `<div class="page-head"><h1>Settings</h1><button data-action="home">← Dashboard</button></div>
+  <div class="card"><div class="card-head"><h2>Agency details (shown on vouchers and quotations)</h2></div>
+    <div class="grid g3">${f('Agency Name', 'agencyName')}${f('Agent Name (Agent Reference)', 'agentName')}${f('Agency Email', 'agencyEmail', 'email')}
+      ${f('Agent Contact Number', 'agentPhone')}${f('Office Contact Number', 'officePhone')}${f('Default Nationality', 'nationality')}
+      ${f('Standard Check In time', 'checkInTime')}${f('Standard Check Out time', 'checkOutTime')}${f('Quotation occupancy label', 'occupancyLabel')}
+      <label class="fld"><span>Logo</span><input type="file" accept="image/*" data-logo></label>
+      <div class="fld">${S.logo ? `<img class="logo-prev" src="${S.logo}" alt="logo"><button class="link" data-action="rm-logo">Remove logo</button>` : '<span class="muted">No logo uploaded. The agency name is shown as text instead.</span>'}</div>
+    </div></div>
+  <div class="card"><div class="card-head"><h2>Screenshot extraction: Gemini AI (free)</h2></div>
+    <div class="hint">Get a free key at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>: sign in with a Google account and click "Create API key". The key is stored only in this browser. On the free tier Google may use the data to improve its products, so use dummy or sample screenshots for the demo. If you leave the key empty, the free offline OCR is used instead (lower accuracy).</div>
+    <div class="grid g2">${f('Gemini API Key', 'geminiKey', 'password')}${f('Model (picked automatically)', 'geminiModel')}</div>
+    <div class="btn-row" style="margin-top:12px;align-items:center"><button class="primary" data-action="test-key">Test key & find a working model</button><span class="muted" id="keyStatus"></span></div></div>
+  <div class="card"><div class="card-head"><h2>Data backup</h2></div>
+    <p class="muted">All data is stored only in this browser. Download a backup before clearing browser data.</p>
+    <div class="btn-row"><button data-action="export">⬇ Download backup</button><input type="file" accept=".json" data-import hidden><button data-action="import-click">⬆ Restore backup</button><button class="danger" data-action="wipe">Delete all data</button></div></div>`;
+}
+
+/* ================= Extraction ================= */
+const HOTEL_PROMPT = () => `You are reading a screenshot a travel agent took while searching hotels (Google Maps, MakeMyTrip, Goibibo, Booking.com, Agoda, a hotel website, a chat, or a quotation table). It may contain ONE or SEVERAL hotels.
+Extract every distinct hotel and return ONLY JSON in this shape:
+{"hotels":[{"hotelName":"","address":"","checkIn":"YYYY-MM-DD","checkOut":"YYYY-MM-DD","mealPlan":"","roomType":"","pricePerNight":null,"cancellationPolicy":""}]}
+Rules:
+- Today is ${todayISO()}. If a date has no year, use the nearest upcoming year.
+- pricePerNight: number in INR for ONE room for ONE night, including taxes if shown. If only a total for several nights is shown, divide by the nights. null if not visible.
+- mealPlan: e.g. "Breakfast", "Room Only", "Breakfast + Dinner". Keep cancellationPolicy short, e.g. "Free cancellation till 2nd Dec".
+- Use "" for anything not visible. Never invent data.`;
+const BOOKING_PROMPT = () => `This is a hotel booking confirmation screenshot (MakeMyTrip, Goibibo, Booking.com, Agoda, hotel email, etc.). Return ONLY JSON in this shape:
+{"hotelName":"","hotelAddress":"","checkIn":"YYYY-MM-DD","checkOut":"YYYY-MM-DD","leadGuest":"","guestNames":[],"roomType":"","rooms":null,"adults":null,"children":null,"mealPlan":"","confirmationNo":"","bookingStatus":""}
+Rules: confirmationNo = hotel confirmation number if shown, otherwise booking ID / PNR / itinerary ID. Today is ${todayISO()}; if a date has no year use the nearest upcoming year. Use "" or null if not visible. Never invent data.`;
+
+const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta';
+let modelCache = null;
+// Lists the models this API key can use, best candidates for screenshot extraction first.
+async function listGeminiModels() {
+  if (modelCache) return modelCache;
+  const r = await fetch(`${GEMINI_BASE}/models?pageSize=200&key=${encodeURIComponent(S.geminiKey.trim())}`);
+  if (!r.ok) { let m = r.status + ''; try { m += ' ' + (await r.json()).error.message; } catch {} throw new Error(m); }
+  const j = await r.json();
+  const ver = n => parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/) || [])[1] || 0);
+  const score = n => (/flash/.test(n) ? 1000 : 0) + (/lite/.test(n) ? -300 : 0) + (/preview|exp/.test(n) ? -100 : 0) + ver(n) * 10;
+  modelCache = (j.models || [])
+    .filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
+    .map(m => m.name.replace(/^models\//, ''))
+    .filter(n => /^gemini-/.test(n) && !/(tts|image|embed|audio|live|thinking|robotics|computer|native)/.test(n))
+    .sort((a, b) => score(b) - score(a));
+  return modelCache;
+}
+async function geminiCall(model, parts, json) {
+  const r = await fetch(`${GEMINI_BASE}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(S.geminiKey.trim())}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ contents: [{ parts }], generationConfig: { temperature: 0, ...(json ? { responseMimeType: 'application/json' } : {}) } })
+  });
+  if (!r.ok) { let m = ''; try { m = (await r.json()).error.message; } catch {} const e = new Error(`${r.status} ${m}`.trim()); e.status = r.status; e.detail = m; throw e; }
+  const j = await r.json();
+  return (j.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
+}
+// Errors that mean "this model is not usable with this key", so the next model is worth trying.
+const tryNextModel = e => [404, 429, 403].includes(e.status) || /free tier|quota|not found|not supported|limit: ?0|unavailable/i.test(e.detail || '');
+async function withWorkingModel(fn) {
+  if (!S.geminiKey.trim()) throw new Error('No Gemini API key');
+  let list = [];
+  try { list = await listGeminiModels(); } catch (e) { if (e.message.startsWith('400')) throw new Error('The Gemini API key is not valid. Check it in Settings.'); }
+  const candidates = [...new Set([S.geminiModel.trim(), ...list].filter(Boolean))].slice(0, 8);
+  let last;
+  for (const model of candidates) {
+    try {
+      const out = await fn(model);
+      if (model !== S.geminiModel) { S.geminiModel = model; saveSettings(); toast('Switched to Gemini model: ' + model); }
+      return out;
+    } catch (e) {
+      last = e;
+      if (e.status === 400 && /api key/i.test(e.detail || '')) throw new Error('The Gemini API key is not valid. Check it in Settings.');
+      if (!tryNextModel(e)) throw e;
+      console.warn('Gemini model failed, trying next:', model, e.message);
+    }
+  }
+  throw new Error('No Gemini model worked with this key. Last error: ' + (last ? last.message : 'none'));
+}
+async function geminiExtract(dataUrl, prompt) {
+  const [meta, b64] = dataUrl.split(',');
+  const mime = (meta.match(/data:(.*?);/) || [])[1] || 'image/jpeg';
+  const t = await withWorkingModel(model => geminiCall(model, [{ text: prompt }, { inline_data: { mime_type: mime, data: b64 } }], true));
+  return JSON.parse(t.replace(/^\s*```(json)?|```\s*$/g, '').trim());
+}
+async function findWorkingModel() {
+  modelCache = null;
+  const model = await withWorkingModel(async m => { await geminiCall(m, [{ text: 'Reply with the word OK.' }], false); return m; });
+  return { model, all: modelCache || [] };
+}
+
+let tessP;
+function loadTess() {
+  return tessP ||= new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js'; s.onload = () => res(window.Tesseract); s.onerror = () => { tessP = null; rej(new Error("Couldn't load the OCR library (check your internet connection)")); }; document.head.appendChild(s); });
+}
+async function ocr(dataUrl, onProg) {
+  const T = await loadTess();
+  const { data } = await T.recognize(dataUrl, 'eng', { logger: m => m.status === 'recognizing text' && onProg && onProg(Math.round(m.progress * 100)) });
+  return data.text || '';
+}
+function lines(text) { return text.split('\n').map(s => s.trim()).filter(Boolean); }
+function findDates(text) {
+  const re = /\b\d{1,2}(?:st|nd|rd|th)?[\s\-]*(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?[\s,'’\-]*(?:\d{4}|\d{2}(?!\d))?|\b\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}\b/gi;
+  return (text.match(re) || []).map(toISO).filter(Boolean);
+}
+function parseHotelText(text) {
+  const L = lines(text);
+  const name = L.find(l => /(hotel|inn|resort|residency|suites?|palace|lodge|stay|villa|regency|grand)/i.test(l) && l.length < 70) || L[0] || '';
+  const price = (text.match(/(?:₹|INR|Rs\.?)\s*([\d,]{3,})/i) || [])[1];
+  const room = (text.match(/((?:Deluxe|Standard|Superior|Executive|Premium|Classic|Luxury|King|Queen|Twin|Double|Family|Club)[^\n]{0,25}?(?:Room|Suite))/i) || [])[1] || '';
+  const meal = /breakfast/i.test(text) ? (/dinner/i.test(text) ? 'Breakfast + Dinner' : 'Breakfast') : /room only/i.test(text) ? 'Room Only' : '';
+  const address = L.find(l => /\b\d{6}\b/.test(l)) || L.find(l => /(road|rd\.|nagar|street|highway|near|opp)/i.test(l)) || '';
+  const cancel = L.find(l => /cancel/i.test(l)) || '';
+  const d = findDates(text);
+  return { hotelName: name, address, roomType: room, mealPlan: meal, price: num(price), cancellation: cancel, checkIn: d[0] || '', checkOut: d[1] || '' };
+}
+function parseBookingText(text) {
+  const g = re => (text.match(re) || [])[1] || '';
+  const h = parseHotelText(text);
+  return {
+    hotelName: h.hotelName, hotelAddress: h.address, checkIn: h.checkIn, checkOut: h.checkOut, roomType: h.roomType, mealPlan: h.mealPlan,
+    confirmationNo: g(/(?:confirmation\s*(?:no|number|#)?|booking\s*(?:id|ref\w*|no)|pnr|itinerary\s*(?:id|no)?)[\s:#.\-]*([A-Z0-9][A-Z0-9\-]{4,})/i),
+    leadGuest: g(/(?:guest\s*name|lead\s*guest|primary\s*guest|booked\s*for)[\s:\-]*([A-Za-z][A-Za-z .]{2,40})/i).trim(),
+    adults: num(g(/(\d+)\s*adults?/i)), children: num(g(/(\d+)\s*(?:child|children|kids)/i)), rooms: num(g(/(\d+)\s*rooms?/i)),
+    bookingStatus: /confirmed/i.test(text) ? 'Confirmed' : ''
+  };
+}
+
+async function extractHotels(shot, set) {
+  if (S.geminiKey) {
+    try {
+      set('✨ Reading with AI…');
+      const j = await geminiExtract(shot, HOTEL_PROMPT());
+      const arr = Array.isArray(j) ? j : (j.hotels || []);
+      if (!arr.length) throw new Error('no hotels found');
+      return arr.map(x => ({ hotelName: x.hotelName || '', address: x.address || '', checkIn: toISO(x.checkIn), checkOut: toISO(x.checkOut), mealPlan: x.mealPlan || '', roomType: x.roomType || '', price: num(x.pricePerNight), cancellation: x.cancellationPolicy || '', source: 'ai' }));
+    } catch (e) { toast('Gemini error: ' + e.message + '. Trying OCR instead.', 'err'); }
+  }
+  set('🔤 Starting OCR…');
+  const text = await ocr(shot, p => set('🔤 OCR ' + p + '%'));
+  return [{ ...parseHotelText(text), source: 'ocr' }];
+}
+async function extractBooking(shot, set) {
+  if (S.geminiKey) {
+    try {
+      set('✨ Reading with AI…');
+      const x = await geminiExtract(shot, BOOKING_PROMPT());
+      return { ...x, checkIn: toISO(x.checkIn), checkOut: toISO(x.checkOut), source: 'ai' };
+    } catch (e) { toast('Gemini error: ' + e.message + '. Trying OCR instead.', 'err'); }
+  }
+  set('🔤 Starting OCR…');
+  const text = await ocr(shot, p => set('🔤 OCR ' + p + '%'));
+  return { ...parseBookingText(text), source: 'ocr' };
+}
+
+const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+function matchHotel(c, name) {
+  const n = norm(name);
+  if (n) { const m = c.hotels.find(h => norm(h.hotelName) && (n.includes(norm(h.hotelName)) || norm(h.hotelName).includes(n))); if (m) return m; }
+  return c.hotels.find(h => h.selected) || (n ? null : c.hotels[0]);
+}
+function buildVoucher(c, b = {}, shot = null) {
+  const h = matchHotel(c, b.hotelName) || {};
+  const pick = (...xs) => xs.find(x => x !== '' && x != null) ?? '';
+  const guests = (Array.isArray(b.guestNames) ? b.guestNames : []).filter(Boolean);
+  return { id: uid(), shot, createdAt: Date.now(), sentAt: null,
+    hotelName: pick(b.hotelName, h.hotelName), hotelAddress: pick(b.hotelAddress, h.address),
+    checkIn: pick(b.checkIn, h.checkIn, c.req.checkIn), checkOut: pick(b.checkOut, h.checkOut, c.req.checkOut),
+    leadPax: pick(b.leadGuest, guests[0], c.req.name), guests: guests.length ? guests.join('\n') : pick(b.leadGuest, c.req.name),
+    roomType: pick(b.roomType, h.roomType), rooms: pick(num(b.rooms), c.req.rooms, 1), adults: pick(num(b.adults), c.req.adults, 2), child: pick(num(b.children), c.req.children, 0),
+    meal: pick(b.mealPlan, h.mealPlan), status: b.bookingStatus && !/confirm/i.test(b.bookingStatus) ? b.bookingStatus : 'Confirmed',
+    nationality: S.nationality, agentRef: S.agentName, issueDate: todayISO(), confirmationNo: pick(b.confirmationNo) };
+}
+
+function compressImage(file) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file); const img = new Image();
+    img.onload = () => {
+      const s = Math.min(1, 1600 / img.width, 4000 / img.height);
+      const w = Math.round(img.width * s), h = Math.round(img.height * s);
+      const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+      const ctx = cv.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h); ctx.drawImage(img, 0, 0, w, h);
+      URL.revokeObjectURL(url); res(cv.toDataURL('image/jpeg', 0.88));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error("Couldn't open the image")); };
+    img.src = url;
+  });
+}
+
+let busy = false;
+async function handleFiles(kind, files) {
+  const c = cur(); if (!c) return;
+  files = [...files].filter(f => f && f.type.startsWith('image/'));
+  if (!files.length) return toast('Only image files are supported', 'err');
+  if (busy) return toast('Still processing the previous screenshots…', 'err');
+  busy = true;
+  const box = $('#progress-' + kind); const done = [];
+  for (const file of files) {
+    const row = document.createElement('div'); row.className = 'prog';
+    row.innerHTML = `<span>${esc(file.name || 'pasted image')}</span><b>Processing…</b>`; box && box.appendChild(row);
+    const set = t => { row.querySelector('b').textContent = t; };
+    try {
+      const shot = await compressImage(file);
+      if (kind === 'hotel') {
+        const hs = await extractHotels(shot, set);
+        hs.forEach(h => c.hotels.push(newHotel(c, { ...h, checkIn: h.checkIn || c.req.checkIn, checkOut: h.checkOut || c.req.checkOut, shot })));
+        set(`✓ ${hs.length} hotel${hs.length > 1 ? 's' : ''} found`);
+      } else {
+        const b = await extractBooking(shot, set);
+        const v = buildVoucher(c, b, shot); c.vouchers.push(v); view.voucherId = v.id;
+        set('✓ Voucher ready' + (b.source === 'ocr' ? ' (filled by OCR, please double-check)' : ''));
+      }
+      row.classList.add('ok');
+    } catch (e) { console.error(e); set('✗ ' + e.message); row.classList.add('err'); }
+    done.push(row.outerHTML);
+    await DB.put(c);
+  }
+  busy = false;
+  render();
+  const nb = $('#progress-' + kind); if (nb) nb.innerHTML = done.join('');
+}
+
+/* ================= Output helpers ================= */
+function printHTML(html, title, landscape) {
+  const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;width:0;height:0;border:0;right:0;bottom:0';
+  document.body.appendChild(f);
+  const d = f.contentDocument; d.open();
+  d.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>@page{size:A4 ${landscape ? 'landscape' : 'portrait'};margin:10mm}body{margin:0}</style></head><body>${html}</body></html>`);
+  d.close();
+  setTimeout(() => { f.contentWindow.focus(); f.contentWindow.print(); setTimeout(() => f.remove(), 2000); }, 400);
+}
+function makePDF(html, filename, landscape) {
+  if (!window.html2pdf) { toast("Couldn't load the PDF library (check your internet connection). Use Print → Save as PDF instead.", 'err'); return Promise.resolve(); }
+  const wrap = document.createElement('div'); wrap.style.cssText = `width:${landscape ? 1080 : 760}px;background:#fff`; wrap.innerHTML = html;
+  return html2pdf().set({ margin: 6, filename, image: { type: 'jpeg', quality: 0.96 }, html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' }, jsPDF: { unit: 'mm', format: 'a4', orientation: landscape ? 'landscape' : 'portrait' } }).from(wrap).save();
+}
+async function copyRich(html, text) {
+  try {
+    await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([text], { type: 'text/plain' }) })]);
+  } catch {
+    const d = document.createElement('div'); d.contentEditable = 'true'; d.innerHTML = html; d.style.cssText = 'position:fixed;left:-9999px;top:0;background:#fff';
+    document.body.appendChild(d); const r = document.createRange(); r.selectNodeContents(d); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+    document.execCommand('copy'); s.removeAllRanges(); d.remove();
+  }
+}
+function gmailURL(to, subject, body) { return `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(to || '')}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`; }
+function voucherEmailText(c, v) {
+  return `Dear ${c.req.name || 'Sir/Madam'},\n\nGreetings from ${S.agencyName}!\n\nPlease find attached the accommodation voucher for your stay at ${v.hotelName}.\n\nCheck-in: ${fmtPlain(v.checkIn)} (${S.checkInTime})\nCheck-out: ${fmtPlain(v.checkOut)} (${S.checkOutTime})\nRoom: ${v.roomType} x ${v.rooms} | Meal: ${v.meal || '-'}\nBooking Confirmation No.: ${v.confirmationNo || '-'}\n\nWishing you a pleasant stay!\n\nRegards,\n${S.agentName}\n${S.agencyName}\n${S.agentPhone}`;
+}
+
+/* ================= Sample data ================= */
+function sampleCase() {
+  const c = newCase({ name: 'Amit Verma', phone: '9876543210', email: 'amit.verma@example.com', destination: 'Ahmedabad & Surat', checkIn: '2026-12-06', checkOut: '2026-12-09', adults: 2, children: 0, rooms: 1, budget: '6000–8500', notes: 'Business trip, breakfast preferred' });
+  c.hotels = [
+    newHotel(c, { hotelName: 'Ramada Ahmedabad', address: 'Opp Prahlad Nagar Garden, S.G. Highway, Ahmedabad 380015, Gujarat, IN', checkIn: '2026-12-06', checkOut: '2026-12-07', mealPlan: 'BREAKFAST', roomType: 'Standard Double Room', price: 5800, cancellation: 'Free cancellation till 02nd Dec.', source: 'sample', selected: true }),
+    newHotel(c, { hotelName: 'Aju Imperial Hotel', address: 'Survey no.414, Village- Jalisana Taluka- Mandal, District- Ahmedabad 382120', checkIn: '2026-12-07', checkOut: '2026-12-08', mealPlan: 'Not available', roomType: 'Deluxe Room', price: 6300, cancellation: 'Free cancellation till 3rd Dec.', source: 'sample' }),
+    newHotel(c, { hotelName: 'Hilton Garden Inn Surat City Centre', address: 'City Survey No : 7/39, Opposite Railway Station , Surat, India', checkIn: '2026-12-08', checkOut: '2026-12-09', mealPlan: 'BREAKFAST', roomType: 'King Guest Room', price: 8200, cancellation: 'Free cancellation till 6th Dec.', source: 'sample' })
+  ];
+  c.quoteGenerated = true;
+  c.vouchers = [buildVoucher(c, { hotelName: 'Ramada Ahmedabad', confirmationNo: 'NH70123456789', guestNames: ['Amit Verma', 'Neha Verma'] })];
+  return c;
+}
+
+/* ================= Events ================= */
+document.addEventListener('click', async e => {
+  const el = e.target.closest('[data-action]'); if (!el) return;
+  const a = el.dataset.action, c = cur();
+  if (a !== 'open') e.stopPropagation();
+  switch (a) {
+    case 'home': view = { ...view, name: 'dashboard', caseId: null }; render(); scrollTo(0, 0); break;
+    case 'settings': view.name = 'settings'; render(); scrollTo(0, 0); break;
+    case 'open': view = { ...view, name: 'case', caseId: el.dataset.id, tab: 'req', voucherId: null }; render(); scrollTo(0, 0); break;
+    case 'new-case': { const n = newCase(); cases.push(n); await DB.put(n); view = { ...view, name: 'case', caseId: n.id, tab: 'req' }; render(); $('[data-bind="name"]')?.focus(); break; }
+    case 'sample': { const n = sampleCase(); cases.push(n); await DB.put(n); render(); toast('Sample customer added'); break; }
+    case 'del-case': if (confirm("Delete all of this customer's data?")) { await DB.del(el.dataset.id); cases = cases.filter(x => x.id !== el.dataset.id); render(); } break;
+    case 'tab': view.tab = el.dataset.tab; render(); scrollTo(0, 0); break;
+    case 'add-hotel': c.hotels.push(newHotel(c)); await DB.put(c); render(); { const cards = document.querySelectorAll('#hotelForms .card'); cards[cards.length - 1]?.scrollIntoView({ behavior: 'smooth', block: 'center' }); cards[cards.length - 1]?.querySelector('input')?.focus(); } break;
+    case 'del-hotel': c.hotels = c.hotels.filter(h => h.id !== el.dataset.id); if (!c.hotels.length) c.quoteGenerated = false; await DB.put(c); render(); break;
+    case 'gen-quote': genQuote(); break;
+    case 'zoom': $('#lightbox img').src = el.src; $('#lightbox').style.display = 'flex'; break;
+    case 'q-copy': await copyRich(quoteEmailHTML(c), quoteText(c)); toast('Copied! Paste it into the Gmail or Outlook message body with Ctrl+V'); break;
+    case 'q-mail': await copyRich(quoteEmailHTML(c), quoteText(c)); window.open(gmailURL(c.req.email, `Hotel Options – ${c.req.destination || ''}`.trim(), ''), '_blank'); toast('Gmail opened. The table is copied: paste it into the body with Ctrl+V'); break;
+    case 'q-wa': window.open(`https://wa.me/${phoneDigits(c.req.phone)}?text=${encodeURIComponent(quoteText(c))}`, '_blank'); break;
+    case 'q-pdf': makePDF(`<div style="padding:10px">${quoteHTML(c)}</div>`, `Quotation_${safeName(c.req.name)}.pdf`, true); break;
+    case 'q-img': {
+      if (!window.html2canvas) { toast("Couldn't load the image library", 'err'); break; }
+      const cv = await html2canvas($('#quoteRender'), { scale: 2, backgroundColor: '#ffffff' });
+      download(cv.toDataURL('image/png'), `Quotation_${safeName(c.req.name)}.png`);
+      try { const blob = await new Promise(r => cv.toBlob(r, 'image/png')); await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); toast('Image downloaded and copied. Paste it into WhatsApp Web with Ctrl+V'); } catch { toast('Image downloaded. Send it on WhatsApp'); }
+      break;
+    }
+    case 'blank-voucher': { const v = buildVoucher(c, {}); c.vouchers.push(v); view.voucherId = v.id; await DB.put(c); render(); break; }
+    case 'pick-voucher': view.voucherId = el.dataset.id; render(); break;
+    case 'del-voucher': if (confirm('Delete this voucher?')) { c.vouchers = c.vouchers.filter(v => v.id !== el.dataset.id); view.voucherId = null; await DB.put(c); render(); } break;
+    case 'v-print': case 'v-pdf': case 'v-gmail': case 'v-mail': case 'v-sent': {
+      const v = c.vouchers.find(x => x.id === view.voucherId) || c.vouchers[c.vouchers.length - 1]; if (!v) break;
+      const fname = `Voucher_${safeName(v.hotelName)}_${safeName(v.leadPax)}.pdf`, subj = `Accommodation Voucher – ${v.hotelName}`;
+      if (a === 'v-print') printHTML(voucherHTML(v), fname.replace('.pdf', ''));
+      if (a === 'v-pdf') makePDF(voucherHTML(v), fname);
+      if (a === 'v-gmail') { window.open(gmailURL(c.req.email, subj, voucherEmailText(c, v)), '_blank'); makePDF(voucherHTML(v), fname); toast('The PDF is downloading. Attach it in Gmail with 📎'); }
+      if (a === 'v-mail') { location.href = `mailto:${encodeURIComponent(c.req.email || '')}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(voucherEmailText(c, v))}`; makePDF(voucherHTML(v), fname); }
+      if (a === 'v-sent') { v.sentAt = v.sentAt ? null : Date.now(); await DB.put(c); render(); }
+      break;
+    }
+    case 'test-key': {
+      const st = $('#keyStatus');
+      if (!S.geminiKey.trim()) { st.textContent = 'Paste your Gemini API key first.'; break; }
+      el.disabled = true; st.textContent = 'Testing models…';
+      try {
+        const { model, all } = await findWorkingModel();
+        render();
+        $('#keyStatus').textContent = `✓ Key works. Using ${model}` + (all.length ? ` (${all.length} models available)` : '');
+      } catch (err) { st.textContent = '✗ ' + err.message; el.disabled = false; }
+      break;
+    }
+    case 'rm-logo': S.logo = ''; saveSettings(); render(); break;
+    case 'import-click': $('[data-import]').click(); break;
+    case 'export': {
+      const data = { app: 'tripdesk', version: 1, exportedAt: new Date().toISOString(), settings: { ...S, geminiKey: '' }, cases };
+      download(URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' })), `tripdesk-backup-${todayISO()}.json`); break;
+    }
+    case 'wipe': if (confirm('This deletes the data for every customer. Are you sure?')) { await DB.clear(); cases = []; render(); toast('All data deleted'); } break;
+  }
+});
+
+function genQuote() {
+  const c = cur(); if (!c || !c.hotels.length) return;
+  const missing = c.hotels.filter(h => !h.hotelName.trim());
+  if (missing.length) return toast('Enter a name for every hotel', 'err');
+  c.quoteGenerated = true; DB.put(c);
+  $('#quoteOut').innerHTML = quoteCardHTML(c);
+  $('#quoteOut').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  toast('Quotation ready ✓');
+}
+
+const valOf = t => t.type === 'number' ? (t.value === '' ? '' : Number(t.value)) : t.value;
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.id === 'search') { view.q = t.value; $('#caseTable').innerHTML = caseRows(); return; }
+  if (t.dataset.set) { S[t.dataset.set] = t.value; if (t.dataset.set === 'geminiKey') modelCache = null; saveSettings(); return; }
+  const c = cur(); if (!c) return;
+  if (t.dataset.bind) {
+    const k = t.dataset.bind; c.req[k] = valOf(t); saveSoon(c);
+    if (k === 'name') $('#caseName').textContent = t.value || 'New customer';
+    if (k === 'checkIn' || k === 'checkOut') { const n = nightsBetween(c.req.checkIn, c.req.checkOut); $('#reqNights').textContent = n ? n + ' nights' : ''; }
+  } else if (t.dataset.hotel) {
+    const h = c.hotels.find(x => x.id === t.dataset.hotel); if (!h) return;
+    h[t.dataset.k] = valOf(t); saveSoon(c);
+    if (c.quoteGenerated && $('#quoteRender')) $('#quoteRender').innerHTML = quoteHTML(c);
+  } else if (t.dataset.voucher) {
+    const v = c.vouchers.find(x => x.id === t.dataset.voucher); if (!v) return;
+    v[t.dataset.k] = valOf(t); saveSoon(c);
+    $('#voucherRender').innerHTML = voucherHTML(v);
+  }
+});
+document.addEventListener('change', async e => {
+  const t = e.target, c = cur();
+  if (t.dataset.select && c) { const h = c.hotels.find(x => x.id === t.dataset.select); h.selected = t.checked; await DB.put(c); const y = scrollY; render(); scrollTo(0, y); }
+  if (t.dataset.upload) { handleFiles(t.dataset.upload, t.files); t.value = ''; }
+  if (t.hasAttribute('data-logo') && t.files[0]) {
+    const url = URL.createObjectURL(t.files[0]); const img = new Image();
+    img.onload = () => { const s = Math.min(1, 480 / img.width); const cv = document.createElement('canvas'); cv.width = img.width * s; cv.height = img.height * s; cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); S.logo = cv.toDataURL('image/png'); saveSettings(); render(); toast('Logo saved'); };
+    img.src = url;
+  }
+  if (t.hasAttribute('data-import') && t.files[0]) {
+    try {
+      const data = JSON.parse(await t.files[0].text());
+      if (!Array.isArray(data.cases)) throw new Error('this is not a TripDesk backup file');
+      if (!confirm(`Restore ${data.cases.length} customers? Customers with the same ID will be overwritten.`)) return;
+      for (const x of data.cases) await DB.put(x);
+      if (data.settings) { S = { ...S, ...data.settings, geminiKey: S.geminiKey }; saveSettings(); }
+      cases = await DB.all(); render(); toast('Backup restored ✓');
+    } catch (err) { toast('Restore failed: ' + err.message, 'err'); }
+    t.value = '';
+  }
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.matches('input[data-hotel]')) { e.preventDefault(); genQuote(); }
+  if (e.key === 'Escape') $('#lightbox').style.display = 'none';
+});
+$('#lightbox').addEventListener('click', () => { $('#lightbox').style.display = 'none'; });
+document.addEventListener('dragover', e => { const d = e.target.closest('[data-drop]'); if (d) { e.preventDefault(); d.classList.add('over'); } });
+document.addEventListener('dragleave', e => { const d = e.target.closest('[data-drop]'); if (d) d.classList.remove('over'); });
+document.addEventListener('drop', e => { const d = e.target.closest('[data-drop]'); if (d) { e.preventDefault(); d.classList.remove('over'); handleFiles(d.dataset.drop, e.dataTransfer.files); } else if (e.dataTransfer?.files?.length) e.preventDefault(); });
+document.addEventListener('paste', e => {
+  if (view.name !== 'case' || e.target.matches('input,textarea')) return;
+  const files = [...(e.clipboardData?.items || [])].filter(i => i.type.startsWith('image/')).map(i => i.getAsFile());
+  if (!files.length) return;
+  if (view.tab === 'hotels') handleFiles('hotel', files);
+  else if (view.tab === 'voucher') handleFiles('booking', files);
+});
+
+/* ================= Boot ================= */
+(async () => {
+  try { await DB.open(); cases = await DB.all(); }
+  catch (e) { $('#app').innerHTML = `<div class="card empty">Browser storage is not available (${esc(e.message)}). Please turn off private/incognito mode and try again.</div>`; return; }
+  render();
+})();
+</script>
+</body>
+</html>
