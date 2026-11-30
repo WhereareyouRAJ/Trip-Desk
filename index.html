@@ -108,6 +108,18 @@ table.list tr[data-action]:hover{background:var(--card2);cursor:pointer}
 .empty{text-align:center;padding:44px 16px;color:var(--muted)}
 .logo-prev{max-height:60px;border:1px solid var(--line2);border-radius:8px;padding:4px;background:#fff;width:fit-content}
 .hint{background:rgba(255,212,59,.06);border:1px solid rgba(255,212,59,.22);border-radius:12px;padding:12px 14px;font-size:13px;margin-bottom:14px;line-height:1.55;color:#e9e3cc}
+.subhead{font-size:11px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);font-weight:600;margin:20px 0 10px;padding-top:16px;border-top:1px solid var(--line)}
+.calc{padding:9px 12px;border:1px dashed var(--line2);border-radius:10px;color:var(--muted)}
+.tariff-row{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-top:14px}
+.calc-box{display:flex;flex-direction:column;gap:6px;padding:10px 16px;border:1px solid var(--line2);border-radius:12px;background:#111114;min-width:170px}
+.calc-box span{font-size:12px;color:var(--muted)}.calc-box b{font-size:18px;font-weight:600}
+.calc-box.final{border-color:var(--accent);background:rgba(255,212,59,.07)}.calc-box.final b{color:var(--accent)}
+.op{font-size:20px;color:var(--muted);padding-bottom:12px}
+.fld.margin{width:220px}
+.cx-row{display:flex;align-items:flex-end;gap:18px;flex-wrap:wrap}.cx-row .chk{padding-bottom:10px}
+.cx.auto{padding:11px 14px;border-radius:10px;background:rgba(248,113,113,.08);border:1px solid rgba(248,113,113,.3)}
+.fld.need input,.fld.need select{border-color:var(--err);box-shadow:0 0 0 3px rgba(248,113,113,.15)}
+select{cursor:pointer}
 ::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:#2c2c32;border-radius:10px;border:2px solid var(--bg)}::-webkit-scrollbar-track{background:transparent}
 </style>
 </head>
@@ -161,7 +173,7 @@ function download(href, name) { const a = document.createElement('a'); a.href = 
 const safeName = s => String(s || 'file').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '_').slice(0, 60) || 'file';
 
 /* ================= Storage ================= */
-const DEFAULT_SETTINGS = { agencyName: 'Travel & Destinations', logo: '', agentName: '', agentPhone: '', officePhone: '', agencyEmail: '', nationality: 'IND', checkInTime: '03:00 PM', checkOutTime: '12:00 PM', occupancyLabel: 'Single Occupancy', geminiKey: '', geminiModel: 'gemini-2.5-flash' };
+const DEFAULT_SETTINGS = { agencyName: 'Travel & Destinations', logo: '', agentName: '', agentPhone: '', officePhone: '', agencyEmail: '', nationality: 'IND', checkInTime: '03:00 PM', checkOutTime: '12:00 PM', defaultMargin: 0, geminiKey: '', geminiModel: 'gemini-2.5-flash' };
 let S = loadSettings();
 function loadSettings() { try { return { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem('td_settings') || '{}') }; } catch { return { ...DEFAULT_SETTINGS }; } }
 function saveSettings() { try { localStorage.setItem('td_settings', JSON.stringify(S)); } catch (e) { toast("Couldn't save settings: " + e.message, 'err'); } }
@@ -189,7 +201,49 @@ function newCase(req = {}) {
     hotels: [], quoteGenerated: false, vouchers: [] };
 }
 function newHotel(c, h = {}) {
-  return { id: uid(), hotelName: '', address: '', checkIn: c.req.checkIn || '', checkOut: c.req.checkOut || '', mealPlan: '', roomType: '', price: '', cancellation: '', selected: false, shot: null, source: 'manual', ...h };
+  return { id: uid(), destination: c.req.destination || '', hotelName: '', address: '', checkIn: c.req.checkIn || '', checkOut: c.req.checkOut || '', mealPlan: '', roomType: '',
+    priceShown: '', priceBasis: 'night', priceNights: '', rooms: 1, occupancy: defaultOcc(c), margin: num(S.defaultMargin) || 0,
+    nonRefundable: false, freeCancelTill: '', selected: false, shot: null, source: 'manual', ...h };
+}
+
+/* ---- Meal plan, tariff and cancellation rules ---- */
+const MEAL_OPTS = [['', 'Select…'], ['Breakfast', 'Breakfast'], ['CPAI', 'CPAI (Breakfast, all inclusive)'], ['MAPAI', 'MAPAI (Breakfast + Lunch/Dinner)'], ['APAI', 'APAI (All meals)'], ['Room Only', 'Room Only']];
+function normMeal(s) {
+  const t = String(s || '').trim().toLowerCase(); if (!t || t === 'unknown') return '';
+  const exact = MEAL_OPTS.find(([v]) => v && v.toLowerCase() === t); if (exact) return exact[0];
+  if (/all meals|full board|\bap\b|apai/.test(t)) return 'APAI';
+  if (/dinner|lunch|half board|\bmap\b|mapai/.test(t)) return 'MAPAI';
+  if (/cpai/.test(t)) return 'CPAI';
+  if (/breakfast|\bcp\b/.test(t)) return 'Breakfast';
+  if (/room only|\bep\b|no meal|not available|without/.test(t)) return 'Room Only';
+  return '';
+}
+const occFromGuests = n => { n = Number(n); return n === 1 ? 'Single' : n === 2 ? 'Double' : n >= 3 ? 'Triple' : ''; };
+function defaultOcc(c) { const a = Number(c.req.adults) || 2, r = Math.max(1, Number(c.req.rooms) || 1); return occFromGuests(Math.round(a / r)) || 'Double'; }
+function addDays(iso, n) { const p = parts(iso); if (!p || !n) return ''; const d = new Date(Date.UTC(p[0], p[1] - 1, p[2] + Number(n))); return isoOf(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate()); }
+// Nights the screenshot price covers: 1 for a per-night price, otherwise the stay length.
+const priceNightsOf = h => h.priceBasis === 'stay' ? (num(h.priceNights) || nightsBetween(h.checkIn, h.checkOut) || 1) : 1;
+function netPerNight(h) { const p = num(h.priceShown); if (p === '') return ''; return Math.round(p / priceNightsOf(h) / Math.max(1, num(h.rooms) || 1)); }
+function finalTariff(h) { const n = netPerNight(h); return n === '' ? '' : n + (num(h.margin) || 0); }
+function hoursToCheckIn(iso) {
+  const p = parts(iso); if (!p) return Infinity;
+  const m = /(\d{1,2}):(\d{2})\s*(AM|PM)?/i.exec(S.checkInTime || '') || [];
+  let hh = +m[1] || 14; const mm = +m[2] || 0;
+  if (/pm/i.test(m[3] || '') && hh < 12) hh += 12; if (/am/i.test(m[3] || '') && hh === 12) hh = 0;
+  return (new Date(p[0], p[1] - 1, p[2], hh, mm) - Date.now()) / 36e5;
+}
+const isNonRefAuto = h => hoursToCheckIn(h.checkIn) <= 72;
+function cancelText(h) {
+  if (isNonRefAuto(h) || h.nonRefundable) return 'Non-Refundable';
+  const p = parts(h.freeCancelTill);
+  return p ? `Free cancellation till ${p[2]}${ordinal(p[2])} ${MONTHS[p[1] - 1]}` : '';
+}
+// Upgrades data saved by the earlier version of the app.
+function migrateCase(c) {
+  c.hotels = (c.hotels || []).map(h => h.priceShown !== undefined ? h : { ...newHotel(c), ...h, priceShown: num(h.price), priceBasis: 'night', rooms: 1, margin: 0, mealPlan: normMeal(h.mealPlan),
+    nonRefundable: /non.?refund/i.test(h.cancellation || ''), freeCancelTill: /free/i.test(h.cancellation || '') ? toISO(String(h.cancellation).replace(/.*?(till|until|before|by)/i, '')) : '' });
+  (c.vouchers || []).forEach(v => { if (v.destination === undefined) v.destination = c.req.destination || ''; v.meal = normMeal(v.meal) || v.meal || ''; });
+  return c;
 }
 function status(c) {
   if (c.vouchers.some(v => v.sentAt)) return ['Voucher Sent', 's-sent'];
@@ -268,39 +322,81 @@ function hotelsHTML(c) {
   return `<div class="card"><div class="card-head"><h2>Upload hotel screenshots</h2><span class="engine">${engineLabel()}</span></div>
     ${dropHTML('hotel', 'Drop screenshots here, click to choose, or paste with Ctrl+V', 'Google Maps, MakeMyTrip, Goibibo, Booking.com: upload several at once. If one screenshot shows several hotels, each one gets its own form.')}
   </div>
-  <div class="section-head"><h2>Hotel details: review and edit</h2><button data-action="add-hotel">+ Add manually</button></div>
+  <div class="section-head"><h2>Hotel details: review and edit</h2>
+    <div class="btn-row" style="align-items:center"><span class="muted">Margin for all hotels (INR / room / night)</span><input id="marginAll" type="number" min="0" style="width:120px" value="${esc(S.defaultMargin || '')}"><button data-action="apply-margin">Apply to all</button><button data-action="add-hotel">+ Add manually</button></div></div>
   <div id="hotelForms">${c.hotels.length ? c.hotels.map((h, i) => hotelCard(h, i)).join('') : '<div class="card empty">Upload screenshots and an editable form for each hotel will appear here.</div>'}</div>
   ${c.hotels.length ? `<div class="actionbar"><span class="muted">All good? Press Enter in any field, or</span><button class="primary" data-action="gen-quote">Generate Quotation ⏎</button></div>` : ''}
   <div id="quoteOut">${c.quoteGenerated && c.hotels.length ? quoteCardHTML(c) : ''}</div>`;
 }
+function selectHTML(attr, id, k, val, opts) {
+  return `<select ${attr}="${id}" data-k="${k}">${opts.map(([v, l]) => `<option value="${esc(v)}" ${String(val ?? '') === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+}
+function cancelBlock(h) {
+  if (isNonRefAuto(h)) return `<div class="cx auto">🔒 <b>Non-Refundable</b> <span class="muted">Check-in is within 72 hours, so this hotel is automatically non-refundable.</span></div>`;
+  return `<div class="cx-row"><label class="chk"><input type="checkbox" data-hotel="${h.id}" data-k="nonRefundable" ${h.nonRefundable ? 'checked' : ''}> Non-refundable</label>
+    ${h.nonRefundable ? '' : `<label class="fld ${h.freeCancelTill ? '' : 'need'}" style="width:220px"><span>Free cancellation till (required)</span><input type="date" data-hotel="${h.id}" data-k="freeCancelTill" value="${esc(h.freeCancelTill)}" ${h.checkIn ? `max="${esc(h.checkIn)}"` : ''}></label>`}
+    <span class="muted" data-calc="cx-${h.id}">${esc(cancelText(h) || 'Check-in is more than 72 hours away: enter the free cancellation deadline')}</span></div>`;
+}
 function hotelCard(h, i) {
-  const f = (label, k, type = 'text', cls = '') => `<label class="fld ${cls}"><span>${label}</span><input type="${type}" data-hotel="${h.id}" data-k="${k}" value="${esc(h[k])}" ${k === 'mealPlan' ? 'list="meals"' : ''}></label>`;
+  const f = (label, k, type = 'text', cls = '', extra = '') => `<label class="fld ${cls}"><span>${label}</span><input type="${type}" data-hotel="${h.id}" data-k="${k}" value="${esc(h[k])}" ${type === 'number' ? 'min="0"' : ''} ${extra}></label>`;
+  const sel = (label, k, opts, cls = '') => `<label class="fld ${cls}"><span>${label}</span>${selectHTML('data-hotel', h.id, k, h[k], opts)}</label>`;
   const src = { ai: '✨ Extracted by AI', ocr: '🔤 Extracted by OCR: please double-check', manual: '✍ Manual', sample: 'Sample' }[h.source] || '';
   return `<div class="card"><div class="hc-top"><div class="hc-num">${i + 1}</div>
     ${h.shot ? `<img class="thumb" src="${h.shot}" data-action="zoom" title="View screenshot">` : ''}<span class="src">${src}</span>
     <button class="icon-btn" data-action="del-hotel" data-id="${h.id}" title="Remove">🗑</button></div>
     <div class="grid g4">
-      ${f('Hotel Name', 'hotelName', 'text', 'span2')}${f('Address', 'address', 'text', 'span2')}
-      ${f('Check In', 'checkIn', 'date')}${f('Check Out', 'checkOut', 'date')}${f('Meal Plan', 'mealPlan')}${f('Room Type', 'roomType')}
-      ${f('Tariff / Room / Night (INR incl. taxes)', 'price', 'number')}${f('Cancellation Policy', 'cancellation', 'text', 'span3')}
-    </div></div>`;
+      ${f('Destination', 'destination')}${f('Hotel Name', 'hotelName', 'text', 'span2')}${f('Room Type', 'roomType')}
+      ${f('Hotel Address', 'address', 'text', 'full')}
+      ${f('Check In', 'checkIn', 'date')}${f('Check Out', 'checkOut', 'date')}
+      <div class="fld"><span>Nights</span><div class="calc" data-calc="nights-${h.id}">${nightsBetween(h.checkIn, h.checkOut) || '-'}</div></div>
+      ${sel('Meal Plan', 'mealPlan', MEAL_OPTS)}
+    </div>
+    <div class="subhead">Tariff</div>
+    <div class="grid g4">
+      ${f('Price in screenshot (INR, incl. taxes)', 'priceShown', 'number')}
+      ${sel('Price shown is', 'priceBasis', [['night', 'Per night'], ['stay', 'Total for the stay']])}
+      <label class="fld" data-show="pn-${h.id}" style="${h.priceBasis === 'stay' ? '' : 'display:none'}"><span>Nights covered by price</span><input type="number" min="1" data-hotel="${h.id}" data-k="priceNights" value="${esc(h.priceNights)}" placeholder="${nightsBetween(h.checkIn, h.checkOut) || ''}"></label>
+      ${f('Rooms covered by price', 'rooms', 'number')}
+      ${sel('Occupancy', 'occupancy', [['Single', 'Single (1 guest)'], ['Double', 'Double (2 guests)'], ['Triple', 'Triple (3 guests)']])}
+    </div>
+    <div class="tariff-row">
+      <div class="calc-box"><span>Net / room / night</span><b data-calc="net-${h.id}">${inr(netPerNight(h))}</b></div>
+      <span class="op">+</span>
+      <label class="fld margin"><span>Your margin / room / night (INR)</span><input type="number" min="0" data-hotel="${h.id}" data-k="margin" value="${esc(h.margin)}"></label>
+      <span class="op">=</span>
+      <div class="calc-box final"><span>Quoted tariff / room / night</span><b data-calc="final-${h.id}">${inr(finalTariff(h))}</b></div>
+    </div>
+    <div class="subhead">Cancellation Policy</div>
+    <div id="cx-${h.id}">${cancelBlock(h)}</div></div>`;
+}
+function updateHotelUI(h, k) {
+  const set = (key, val) => { const e = document.querySelector(`[data-calc="${key}-${h.id}"]`); if (e) e.textContent = val; };
+  set('nights', nightsBetween(h.checkIn, h.checkOut) || '-'); set('net', inr(netPerNight(h))); set('final', inr(finalTariff(h)));
+  if (k === 'priceBasis') { const e = document.querySelector(`[data-show="pn-${h.id}"]`); if (e) e.style.display = h.priceBasis === 'stay' ? '' : 'none'; }
+  if (k === 'checkIn' || k === 'nonRefundable') { const e = $('#cx-' + h.id); if (e) e.innerHTML = cancelBlock(h); }
+  if (k === 'freeCancelTill') {
+    document.querySelector(`[data-hotel="${h.id}"][data-k="freeCancelTill"]`)?.closest('.fld')?.classList.toggle('need', !h.freeCancelTill);
+    set('cx', cancelText(h) || 'Check-in is more than 72 hours away: enter the free cancellation deadline');
+  }
 }
 
 function quoteHTML(c) {
   const th = 'border:1px solid #bfbfbf;padding:8px 10px;background:#f2f2f2;font-weight:700;text-align:center;font-size:13px;color:#222;';
   const td = 'border:1px solid #bfbfbf;padding:8px 10px;font-size:13px;vertical-align:middle;color:#222;';
+  const occs = [...new Set(c.hotels.map(h => h.occupancy || 'Double'))], mixed = occs.length > 1;
   const rows = c.hotels.map(h => `<tr>
+    <td style="${td}text-align:center;">${esc(h.destination)}</td>
     <td style="${td}font-weight:700;color:#1f3864;">${esc(h.hotelName)}</td>
     <td style="${td}font-size:12px;max-width:220px;">${esc(h.address)}</td>
     <td style="${td}text-align:center;white-space:nowrap;">${fmtShort(h.checkIn)}</td>
     <td style="${td}text-align:center;white-space:nowrap;">${fmtShort(h.checkOut)}</td>
     <td style="${td}text-align:center;">${esc(h.mealPlan || '-')}</td>
     <td style="${td}">${esc(h.roomType)}</td>
-    <td style="${td}text-align:center;"><span style="background:#ffff00;font-weight:700;padding:2px 5px;white-space:nowrap;">${inr(h.price)}</span></td>
-    <td style="${td}text-align:center;color:#e0413a;font-weight:700;">${supOrd(h.cancellation || '-')}</td></tr>`).join('');
+    <td style="${td}text-align:center;"><span style="background:#ffff00;font-weight:700;padding:2px 5px;white-space:nowrap;">${inr(finalTariff(h))}</span>${mixed ? `<div style="font-size:11px;margin-top:3px;">(${esc(h.occupancy)} Occupancy)</div>` : ''}</td>
+    <td style="${td}text-align:center;color:#e0413a;font-weight:700;">${supOrd(cancelText(h) || '-')}</td></tr>`).join('');
   return `<table style="border-collapse:collapse;width:100%;font-family:Calibri,Arial,sans-serif;background:#fff;">
-    <thead><tr><th style="${th}">Hotel</th><th style="${th}">Address</th><th style="${th}">Check In</th><th style="${th}">Check Out</th><th style="${th}">Meal Plan</th><th style="${th}">Room Type</th>
-    <th style="${th}max-width:150px;">Tariff Per Room Per Night <span style="background:#00ff00;">(${esc(S.occupancyLabel)})</span> Including Taxes</th><th style="${th}">Cancellation Policy</th></tr></thead>
+    <thead><tr><th style="${th}">Destination</th><th style="${th}">Hotel</th><th style="${th}">Address</th><th style="${th}">Check In</th><th style="${th}">Check Out</th><th style="${th}">Meal Plan</th><th style="${th}">Room Type</th>
+    <th style="${th}max-width:150px;">Tariff Per Room Per Night <span style="background:#00ff00;">(${mixed ? 'Occupancy as mentioned' : esc(occs[0]) + ' Occupancy'})</span> Including Taxes</th><th style="${th}">Cancellation Policy</th></tr></thead>
     <tbody>${rows}</tbody></table>`;
 }
 function quoteEmailHTML(c) {
@@ -313,7 +409,7 @@ function quoteText(c) {
   const n = c.req.name ? ' ' + c.req.name : '';
   let t = `Dear${n},\nGreetings from ${S.agencyName}! Here are your hotel options:\n`;
   c.hotels.forEach((h, i) => {
-    t += `\n*${i + 1}. ${h.hotelName}*\n📍 ${h.address}\n📅 ${fmtShort(h.checkIn)} → ${fmtShort(h.checkOut)}\n🛏 ${h.roomType || '-'} | 🍳 ${h.mealPlan || '-'}\n💰 ${inr(h.price)} per room/night (incl. taxes)\n${h.cancellation ? '✅ ' + h.cancellation + '\n' : ''}`;
+    t += `\n*${i + 1}. ${h.hotelName}*${h.destination ? ' – ' + h.destination : ''}\n📍 ${h.address}\n📅 ${fmtShort(h.checkIn)} → ${fmtShort(h.checkOut)}\n🛏 ${h.roomType || '-'} | 🍳 ${h.mealPlan || '-'}\n💰 ${inr(finalTariff(h))} per room/night, ${h.occupancy || 'Double'} occupancy (incl. taxes)\n📝 ${cancelText(h) || '-'}\n`;
   });
   return t + `\nKindly reply with your preferred option number.\n— ${S.agentName || S.agencyName}`;
 }
@@ -322,7 +418,7 @@ function quoteCardHTML(c) {
     <div class="btn-row"><button data-action="q-copy" title="Copies the formatted table. Paste it into Gmail or Outlook">📋 Copy for Email</button><button data-action="q-mail">✉ Gmail</button><button data-action="q-img">🖼 Image (WhatsApp)</button><button data-action="q-wa">💬 WhatsApp text</button><button data-action="q-pdf">📄 PDF</button></div></div>
     <div class="paper" id="quoteRender">${quoteHTML(c)}</div>
     <div class="select-box"><h3>Which hotel did the customer choose? (tick to mark)</h3>
-      ${c.hotels.map(h => `<label class="chk"><input type="checkbox" data-select="${h.id}" ${h.selected ? 'checked' : ''}> <b>${esc(h.hotelName || 'Hotel')}</b> <span class="muted">${fmtShort(h.checkIn)} → ${fmtShort(h.checkOut)} · ${inr(h.price)}</span></label>`).join('')}
+      ${c.hotels.map(h => `<label class="chk"><input type="checkbox" data-select="${h.id}" ${h.selected ? 'checked' : ''}> <b>${esc(h.hotelName || 'Hotel')}</b> <span class="muted">${fmtShort(h.checkIn)} → ${fmtShort(h.checkOut)} · ${inr(finalTariff(h))}</span></label>`).join('')}
       <div style="margin-top:10px"><button class="primary" data-action="tab" data-tab="voucher">Book & create voucher →</button></div></div></div>`;
 }
 
@@ -331,7 +427,7 @@ function voucherTabHTML(c) {
   const v = c.vouchers.find(x => x.id === view.voucherId) || c.vouchers[c.vouchers.length - 1];
   const q = h => encodeURIComponent(`${h.hotelName} ${h.address.split(',').slice(-2).join(' ')}`);
   return `<div class="card"><div class="card-head"><h2>1. Make the booking</h2></div>
-    ${sel.length ? sel.map(h => `<div class="bl"><div><b>${esc(h.hotelName)}</b><div class="muted">${fmtShort(h.checkIn)} → ${fmtShort(h.checkOut)} · ${esc(h.roomType)} · ${inr(h.price)}</div></div>
+    ${sel.length ? sel.map(h => `<div class="bl"><div><b>${esc(h.hotelName)}</b><div class="muted">${fmtShort(h.checkIn)} → ${fmtShort(h.checkOut)} · ${esc(h.roomType)} · ${inr(finalTariff(h))}</div></div>
       <div class="btn-row"><a href="https://www.google.com/search?q=${q(h)}+makemytrip" target="_blank" rel="noopener"><button>Find on MakeMyTrip ↗</button></a><a href="https://www.google.com/search?q=${q(h)}+goibibo" target="_blank" rel="noopener"><button>Find on Goibibo ↗</button></a></div></div>`).join('')
       : `<div class="hint">No hotel is marked as selected in step 2. That's fine: you can upload the booking screenshot directly.</div>`}
   </div>
@@ -346,12 +442,14 @@ function voucherEditor(v) {
   const ta = (label, k) => `<label class="fld full"><span>${label}</span><textarea data-voucher="${v.id}" data-k="${k}">${esc(v[k])}</textarea></label>`;
   return `<div class="voucher-wrap"><div class="card"><div class="card-head"><h2>Voucher details</h2>${v.shot ? `<img class="thumb" src="${v.shot}" data-action="zoom" title="View booking screenshot">` : ''}</div>
     <div class="grid g2">
+      ${f('Destination', 'destination')}${f('Booking Confirmation No.', 'confirmationNo')}
       ${f('Hotel Name', 'hotelName', 'text', 'full')}${ta('Hotel Address', 'hotelAddress')}
+      ${f('Guest Name (Lead Pax)', 'leadPax')}${f('Room Type', 'roomType')}
       ${f('Check In', 'checkIn', 'date')}${f('Check Out', 'checkOut', 'date')}
-      ${f('Lead Pax', 'leadPax')}${f('Room Type', 'roomType')}
-      ${f('Rooms', 'rooms', 'number')}${f('Meal', 'meal')}${f('Adults', 'adults', 'number')}${f('Child', 'child', 'number')}
-      ${f('Booking Confirmation No.', 'confirmationNo', 'text', 'full')}
-      ${f('Status', 'status')}${f('Nationality', 'nationality')}${f('Agent Reference', 'agentRef')}${f('Voucher Issue Date', 'issueDate', 'date')}
+      <label class="fld"><span>Meal Plan</span>${selectHTML('data-voucher', v.id, 'meal', v.meal, MEAL_OPTS)}</label>
+      <label class="fld"><span>Issued Date (set when you issue)</span><input type="date" data-k="issueDate" value="${esc(v.issueDate)}" readonly></label>
+      ${f('Rooms', 'rooms', 'number')}${f('Adults', 'adults', 'number')}${f('Child', 'child', 'number')}${f('Status', 'status')}
+      ${f('Nationality', 'nationality')}${f('Agent Reference', 'agentRef')}
       ${ta('Guest Details (one name per line)', 'guests')}
     </div></div>
     <div class="v-preview"><div class="btn-row"><button class="primary" data-action="v-print">🖨 Print</button><button data-action="v-pdf">📄 Download PDF</button><button data-action="v-gmail">✉ Gmail + PDF</button><button data-action="v-mail">Email app</button>
@@ -371,7 +469,7 @@ function voucherHTML(v) {
     <div style="text-align:center;font-weight:700;font-size:17px;text-decoration:underline;margin:18px 0 22px;">Accommodation Voucher</div>
     <div style="color:#e6a700;font-weight:700;font-size:21px;">${esc(v.hotelName || 'Hotel Name')}</div>
     <div style="color:#2e9e3f;font-weight:700;margin:6px 0 14px;">${esc(v.hotelAddress)}</div>
-    <div>Check In: ${fmtLong(v.checkIn)}</div><div>Check Out: ${fmtLong(v.checkOut)}</div>
+    ${v.destination ? `<div>Destination: ${esc(v.destination)}</div>` : ''}<div>Check In: ${fmtLong(v.checkIn)}</div><div>Check Out: ${fmtLong(v.checkOut)}</div>
     <div style="${label}">CONFIRMATION DETAILS</div>
     <table style="border-collapse:collapse;width:100%;"><tr><td style="${head}width:22%">LEAD PAX</td><td style="${head}width:22%">ROOM TYPE</td><td style="${head}">NIGHTS</td><td style="${head}">ROOMS</td><td style="${head}">ADULTS</td><td style="${head}">CHILD</td><td style="${head}">MEAL</td></tr>
     <tr><td style="${cell}">1. ${esc(v.leadPax)}</td><td style="${cell}text-align:center;">${esc(v.roomType)}</td><td style="${cell}text-align:center;">${nights}</td><td style="${cell}text-align:center;">${esc(v.rooms)}</td><td style="${cell}text-align:center;">${esc(v.adults)}</td><td style="${cell}text-align:center;">${esc(v.child)}</td><td style="${cell}text-align:center;">${esc(v.meal)}</td></tr></table>
@@ -394,7 +492,7 @@ function settingsHTML() {
   <div class="card"><div class="card-head"><h2>Agency details (shown on vouchers and quotations)</h2></div>
     <div class="grid g3">${f('Agency Name', 'agencyName')}${f('Agent Name (Agent Reference)', 'agentName')}${f('Agency Email', 'agencyEmail', 'email')}
       ${f('Agent Contact Number', 'agentPhone')}${f('Office Contact Number', 'officePhone')}${f('Default Nationality', 'nationality')}
-      ${f('Standard Check In time', 'checkInTime')}${f('Standard Check Out time', 'checkOutTime')}${f('Quotation occupancy label', 'occupancyLabel')}
+      ${f('Standard Check In time', 'checkInTime')}${f('Standard Check Out time', 'checkOutTime')}${f('Default margin (INR / room / night)', 'defaultMargin', 'number')}
       <label class="fld"><span>Logo</span><input type="file" accept="image/*" data-logo></label>
       <div class="fld">${S.logo ? `<img class="logo-prev" src="${S.logo}" alt="logo"><button class="link" data-action="rm-logo">Remove logo</button>` : '<span class="muted">No logo uploaded. The agency name is shown as text instead.</span>'}</div>
     </div></div>
@@ -408,17 +506,50 @@ function settingsHTML() {
 }
 
 /* ================= Extraction ================= */
-const HOTEL_PROMPT = () => `You are reading a screenshot a travel agent took while searching hotels (Google Maps, MakeMyTrip, Goibibo, Booking.com, Agoda, a hotel website, a chat, or a quotation table). It may contain ONE or SEVERAL hotels.
-Extract every distinct hotel and return ONLY JSON in this shape:
-{"hotels":[{"hotelName":"","address":"","checkIn":"YYYY-MM-DD","checkOut":"YYYY-MM-DD","mealPlan":"","roomType":"","pricePerNight":null,"cancellationPolicy":""}]}
-Rules:
-- Today is ${todayISO()}. If a date has no year, use the nearest upcoming year.
-- pricePerNight: number in INR for ONE room for ONE night, including taxes if shown. If only a total for several nights is shown, divide by the nights. null if not visible.
-- mealPlan: e.g. "Breakfast", "Room Only", "Breakfast + Dinner". Keep cancellationPolicy short, e.g. "Free cancellation till 2nd Dec".
-- Use "" for anything not visible. Never invent data.`;
-const BOOKING_PROMPT = () => `This is a hotel booking confirmation screenshot (MakeMyTrip, Goibibo, Booking.com, Agoda, hotel email, etc.). Return ONLY JSON in this shape:
-{"hotelName":"","hotelAddress":"","checkIn":"YYYY-MM-DD","checkOut":"YYYY-MM-DD","leadGuest":"","guestNames":[],"roomType":"","rooms":null,"adults":null,"children":null,"mealPlan":"","confirmationNo":"","bookingStatus":""}
-Rules: confirmationNo = hotel confirmation number if shown, otherwise booking ID / PNR / itinerary ID. Today is ${todayISO()}; if a date has no year use the nearest upcoming year. Use "" or null if not visible. Never invent data.`;
+const MEAL_RULE = `"Breakfast" if only breakfast is included, "MAPAI" if breakfast + lunch or dinner, "APAI" if all meals, "Room Only" if no meals are included, "Unknown" if the meal plan is not shown`;
+const HOTEL_PROMPT = () => `You extract hotel quotation data from a screenshot a travel agent took (MakeMyTrip, Goibibo, Booking.com, Agoda, Google Maps, a hotel website, a chat or a table). It may show one or several hotels; return one entry per hotel.
+Return ONLY the fields in the schema. Ignore ratings, reviews, amenities, photos, offers, coupons, bank discounts, distances, "people viewing" and all other text.
+Field rules:
+- destination: the city or destination of the hotel, e.g. "Ahmedabad".
+- hotelName: the exact hotel name as written.
+- hotelAddress: the full hotel address as written; "" if not visible.
+- checkIn / checkOut: YYYY-MM-DD. Today is ${todayISO()}; if no year is shown use the nearest upcoming date; "" if not visible.
+- mealPlan: ${MEAL_RULE}.
+- roomType: the room name exactly as written, e.g. "Deluxe Double Room".
+- price: the FINAL payable amount in INR including taxes and fees. If taxes/fees are shown separately, add them to the price. Ignore struck-through original prices and per-person amounts. null if no price is visible.
+- priceBasis: "per_night" if the price is for one night, "total_stay" if it is the total for the whole stay (e.g. "for 3 nights").
+- priceNights: the number of nights the price covers if shown (e.g. 3 for "3 nights"), else null.
+- priceRooms: the number of rooms the price covers; 1 if not shown.
+- guestsPerRoom: the number of adult guests the price is for (e.g. "2 Adults" = 2, "1 Adult" = 1), else null.
+- cancellation: "non_refundable" if it says non-refundable, "free_cancellation" if it shows a free cancellation deadline, otherwise "unknown".
+- freeCancellationTill: the free cancellation deadline as YYYY-MM-DD (convert phrases like "till 2 Dec" or "48 hrs before check-in" to a date), else "".
+Never guess. Use "" or null for anything not visible.`;
+const BOOKING_PROMPT = () => `You extract accommodation voucher data from a hotel booking confirmation screenshot (MakeMyTrip, Goibibo, Booking.com, Agoda, a hotel email, etc.).
+Return ONLY the fields in the schema. Ignore prices, payment details, offers, policies and all other text.
+Field rules:
+- destination: the city or destination of the hotel.
+- hotelName, hotelAddress: exactly as written; "" if not visible.
+- guestName: the lead / primary guest name. guestNames: every guest name shown, including the lead guest.
+- checkIn / checkOut: YYYY-MM-DD. Today is ${todayISO()}; if no year is shown use the nearest upcoming date.
+- mealPlan: ${MEAL_RULE}.
+- roomType: the room name exactly as written.
+- confirmationNo: the hotel confirmation number if shown; otherwise the booking ID / PNR / itinerary ID.
+Never guess. Use "" for anything not visible.`;
+const MEAL_ENUM = { type: 'STRING', enum: ['Breakfast', 'MAPAI', 'APAI', 'Room Only', 'Unknown'] };
+const HOTEL_SCHEMA = { type: 'OBJECT', required: ['hotels'], properties: { hotels: { type: 'ARRAY', items: { type: 'OBJECT',
+  required: ['destination', 'hotelName', 'hotelAddress', 'checkIn', 'checkOut', 'mealPlan', 'roomType', 'price', 'priceBasis', 'cancellation'],
+  properties: {
+    destination: { type: 'STRING' }, hotelName: { type: 'STRING' }, hotelAddress: { type: 'STRING' }, checkIn: { type: 'STRING' }, checkOut: { type: 'STRING' },
+    mealPlan: MEAL_ENUM, roomType: { type: 'STRING' }, price: { type: 'NUMBER', nullable: true },
+    priceBasis: { type: 'STRING', enum: ['per_night', 'total_stay'] }, priceNights: { type: 'INTEGER', nullable: true }, priceRooms: { type: 'INTEGER', nullable: true },
+    guestsPerRoom: { type: 'INTEGER', nullable: true }, cancellation: { type: 'STRING', enum: ['non_refundable', 'free_cancellation', 'unknown'] }, freeCancellationTill: { type: 'STRING' }
+  } } } } };
+const BOOKING_SCHEMA = { type: 'OBJECT',
+  required: ['destination', 'hotelName', 'hotelAddress', 'guestName', 'checkIn', 'checkOut', 'mealPlan', 'roomType', 'confirmationNo'],
+  properties: {
+    destination: { type: 'STRING' }, hotelName: { type: 'STRING' }, hotelAddress: { type: 'STRING' }, guestName: { type: 'STRING' }, guestNames: { type: 'ARRAY', items: { type: 'STRING' } },
+    checkIn: { type: 'STRING' }, checkOut: { type: 'STRING' }, mealPlan: MEAL_ENUM, roomType: { type: 'STRING' }, confirmationNo: { type: 'STRING' }
+  } };
 
 const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta';
 let modelCache = null;
@@ -437,10 +568,10 @@ async function listGeminiModels() {
     .sort((a, b) => score(b) - score(a));
   return modelCache;
 }
-async function geminiCall(model, parts, json) {
+async function geminiCall(model, parts, json, schema) {
   const r = await fetch(`${GEMINI_BASE}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(S.geminiKey.trim())}`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ contents: [{ parts }], generationConfig: { temperature: 0, ...(json ? { responseMimeType: 'application/json' } : {}) } })
+    body: JSON.stringify({ contents: [{ parts }], generationConfig: { temperature: 0, ...(json ? { responseMimeType: 'application/json', ...(schema ? { responseSchema: schema } : {}) } : {}) } })
   });
   if (!r.ok) { let m = ''; try { m = (await r.json()).error.message; } catch {} const e = new Error(`${r.status} ${m}`.trim()); e.status = r.status; e.detail = m; throw e; }
   const j = await r.json();
@@ -468,10 +599,13 @@ async function withWorkingModel(fn) {
   }
   throw new Error('No Gemini model worked with this key. Last error: ' + (last ? last.message : 'none'));
 }
-async function geminiExtract(dataUrl, prompt) {
+async function geminiExtract(dataUrl, prompt, schema) {
   const [meta, b64] = dataUrl.split(',');
   const mime = (meta.match(/data:(.*?);/) || [])[1] || 'image/jpeg';
-  const t = await withWorkingModel(model => geminiCall(model, [{ text: prompt }, { inline_data: { mime_type: mime, data: b64 } }], true));
+  const parts = [{ text: prompt }, { inline_data: { mime_type: mime, data: b64 } }];
+  // Strict schema first; if a model rejects the schema (400), retry with plain JSON mode.
+  const t = await withWorkingModel(model => geminiCall(model, parts, true, schema)
+    .catch(e => e.status === 400 && !/api key/i.test(e.detail || '') ? geminiCall(model, parts, true) : Promise.reject(e)));
   return JSON.parse(t.replace(/^\s*```(json)?|```\s*$/g, '').trim());
 }
 async function findWorkingModel() {
@@ -509,34 +643,50 @@ function parseBookingText(text) {
   const g = re => (text.match(re) || [])[1] || '';
   const h = parseHotelText(text);
   return {
-    hotelName: h.hotelName, hotelAddress: h.address, checkIn: h.checkIn, checkOut: h.checkOut, roomType: h.roomType, mealPlan: h.mealPlan,
+    destination: '', hotelName: h.hotelName, hotelAddress: h.address, checkIn: h.checkIn, checkOut: h.checkOut, roomType: h.roomType, mealPlan: normMeal(h.mealPlan),
     confirmationNo: g(/(?:confirmation\s*(?:no|number|#)?|booking\s*(?:id|ref\w*|no)|pnr|itinerary\s*(?:id|no)?)[\s:#.\-]*([A-Z0-9][A-Z0-9\-]{4,})/i),
-    leadGuest: g(/(?:guest\s*name|lead\s*guest|primary\s*guest|booked\s*for)[\s:\-]*([A-Za-z][A-Za-z .]{2,40})/i).trim(),
-    adults: num(g(/(\d+)\s*adults?/i)), children: num(g(/(\d+)\s*(?:child|children|kids)/i)), rooms: num(g(/(\d+)\s*rooms?/i)),
-    bookingStatus: /confirmed/i.test(text) ? 'Confirmed' : ''
+    leadGuest: g(/(?:guest\s*name|lead\s*guest|primary\s*guest|booked\s*for)[\s:\-]*([A-Za-z][A-Za-z .]{2,40})/i).trim(), guestNames: []
   };
+}
+function hotelFromAI(x) {
+  const h = { destination: x.destination || '', hotelName: x.hotelName || '', address: x.hotelAddress || '', checkIn: toISO(x.checkIn), checkOut: toISO(x.checkOut),
+    mealPlan: normMeal(x.mealPlan), roomType: x.roomType || '', priceShown: num(x.price), priceBasis: x.priceBasis === 'total_stay' ? 'stay' : 'night',
+    priceNights: num(x.priceNights), rooms: num(x.priceRooms) || 1, occupancy: occFromGuests(x.guestsPerRoom),
+    nonRefundable: x.cancellation === 'non_refundable', freeCancelTill: x.cancellation === 'free_cancellation' ? toISO(x.freeCancellationTill) : '', source: 'ai' };
+  if (h.checkIn && !h.checkOut && h.priceNights) h.checkOut = addDays(h.checkIn, h.priceNights);
+  return h;
+}
+function hotelFromOCR(text) {
+  const p = parseHotelText(text);
+  const nightsM = text.match(/(\d+)\s*nights?/i), adultsM = text.match(/(\d+)\s*adults?/i);
+  return { destination: '', hotelName: p.hotelName, address: p.address, checkIn: p.checkIn, checkOut: p.checkOut, mealPlan: normMeal(p.mealPlan), roomType: p.roomType,
+    priceShown: p.price, priceBasis: /for\s*\d+\s*nights?/i.test(text) ? 'stay' : 'night', priceNights: nightsM ? num(nightsM[1]) : '', rooms: 1,
+    occupancy: adultsM ? occFromGuests(adultsM[1]) : '', nonRefundable: /non.?refundable/i.test(text),
+    freeCancelTill: /free/i.test(p.cancellation) ? toISO(p.cancellation.replace(/.*?(till|until|before|by)/i, '')) : '', source: 'ocr' };
 }
 
 async function extractHotels(shot, set) {
   if (S.geminiKey) {
     try {
       set('✨ Reading with AI…');
-      const j = await geminiExtract(shot, HOTEL_PROMPT());
+      const j = await geminiExtract(shot, HOTEL_PROMPT(), HOTEL_SCHEMA);
       const arr = Array.isArray(j) ? j : (j.hotels || []);
       if (!arr.length) throw new Error('no hotels found');
-      return arr.map(x => ({ hotelName: x.hotelName || '', address: x.address || '', checkIn: toISO(x.checkIn), checkOut: toISO(x.checkOut), mealPlan: x.mealPlan || '', roomType: x.roomType || '', price: num(x.pricePerNight), cancellation: x.cancellationPolicy || '', source: 'ai' }));
+      return arr.map(hotelFromAI);
     } catch (e) { toast('Gemini error: ' + e.message + '. Trying OCR instead.', 'err'); }
   }
   set('🔤 Starting OCR…');
   const text = await ocr(shot, p => set('🔤 OCR ' + p + '%'));
-  return [{ ...parseHotelText(text), source: 'ocr' }];
+  return [hotelFromOCR(text)];
 }
 async function extractBooking(shot, set) {
   if (S.geminiKey) {
     try {
       set('✨ Reading with AI…');
-      const x = await geminiExtract(shot, BOOKING_PROMPT());
-      return { ...x, checkIn: toISO(x.checkIn), checkOut: toISO(x.checkOut), source: 'ai' };
+      const x = await geminiExtract(shot, BOOKING_PROMPT(), BOOKING_SCHEMA);
+      return { destination: x.destination || '', hotelName: x.hotelName || '', hotelAddress: x.hotelAddress || '', leadGuest: x.guestName || '',
+        guestNames: Array.isArray(x.guestNames) ? x.guestNames : [], checkIn: toISO(x.checkIn), checkOut: toISO(x.checkOut),
+        mealPlan: normMeal(x.mealPlan), roomType: x.roomType || '', confirmationNo: x.confirmationNo || '', source: 'ai' };
     } catch (e) { toast('Gemini error: ' + e.message + '. Trying OCR instead.', 'err'); }
   }
   set('🔤 Starting OCR…');
@@ -555,11 +705,12 @@ function buildVoucher(c, b = {}, shot = null) {
   const pick = (...xs) => xs.find(x => x !== '' && x != null) ?? '';
   const guests = (Array.isArray(b.guestNames) ? b.guestNames : []).filter(Boolean);
   return { id: uid(), shot, createdAt: Date.now(), sentAt: null,
+    destination: pick(b.destination, h.destination, c.req.destination),
     hotelName: pick(b.hotelName, h.hotelName), hotelAddress: pick(b.hotelAddress, h.address),
     checkIn: pick(b.checkIn, h.checkIn, c.req.checkIn), checkOut: pick(b.checkOut, h.checkOut, c.req.checkOut),
     leadPax: pick(b.leadGuest, guests[0], c.req.name), guests: guests.length ? guests.join('\n') : pick(b.leadGuest, c.req.name),
-    roomType: pick(b.roomType, h.roomType), rooms: pick(num(b.rooms), c.req.rooms, 1), adults: pick(num(b.adults), c.req.adults, 2), child: pick(num(b.children), c.req.children, 0),
-    meal: pick(b.mealPlan, h.mealPlan), status: b.bookingStatus && !/confirm/i.test(b.bookingStatus) ? b.bookingStatus : 'Confirmed',
+    roomType: pick(b.roomType, h.roomType), rooms: pick(c.req.rooms, 1), adults: pick(c.req.adults, 2), child: pick(c.req.children, 0),
+    meal: pick(b.mealPlan, h.mealPlan), status: 'Confirmed',
     nationality: S.nationality, agentRef: S.agentName, issueDate: todayISO(), confirmationNo: pick(b.confirmationNo) };
 }
 
@@ -594,7 +745,7 @@ async function handleFiles(kind, files) {
       const shot = await compressImage(file);
       if (kind === 'hotel') {
         const hs = await extractHotels(shot, set);
-        hs.forEach(h => c.hotels.push(newHotel(c, { ...h, checkIn: h.checkIn || c.req.checkIn, checkOut: h.checkOut || c.req.checkOut, shot })));
+        hs.forEach(h => c.hotels.push(newHotel(c, { ...h, destination: h.destination || c.req.destination || '', checkIn: h.checkIn || c.req.checkIn, checkOut: h.checkOut || c.req.checkOut, occupancy: h.occupancy || defaultOcc(c), shot })));
         set(`✓ ${hs.length} hotel${hs.length > 1 ? 's' : ''} found`);
       } else {
         const b = await extractBooking(shot, set);
@@ -636,16 +787,16 @@ async function copyRich(html, text) {
 }
 function gmailURL(to, subject, body) { return `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(to || '')}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`; }
 function voucherEmailText(c, v) {
-  return `Dear ${c.req.name || 'Sir/Madam'},\n\nGreetings from ${S.agencyName}!\n\nPlease find attached the accommodation voucher for your stay at ${v.hotelName}.\n\nCheck-in: ${fmtPlain(v.checkIn)} (${S.checkInTime})\nCheck-out: ${fmtPlain(v.checkOut)} (${S.checkOutTime})\nRoom: ${v.roomType} x ${v.rooms} | Meal: ${v.meal || '-'}\nBooking Confirmation No.: ${v.confirmationNo || '-'}\n\nWishing you a pleasant stay!\n\nRegards,\n${S.agentName}\n${S.agencyName}\n${S.agentPhone}`;
+  return `Dear ${c.req.name || 'Sir/Madam'},\n\nGreetings from ${S.agencyName}!\n\nPlease find attached the accommodation voucher for your stay at ${v.hotelName}${v.destination ? ', ' + v.destination : ''}.\n\nCheck-in: ${fmtPlain(v.checkIn)} (${S.checkInTime})\nCheck-out: ${fmtPlain(v.checkOut)} (${S.checkOutTime})\nRoom: ${v.roomType} x ${v.rooms} | Meal: ${v.meal || '-'}\nBooking Confirmation No.: ${v.confirmationNo || '-'}\n\nWishing you a pleasant stay!\n\nRegards,\n${S.agentName}\n${S.agencyName}\n${S.agentPhone}`;
 }
 
 /* ================= Sample data ================= */
 function sampleCase() {
   const c = newCase({ name: 'Amit Verma', phone: '9876543210', email: 'amit.verma@example.com', destination: 'Ahmedabad & Surat', checkIn: '2026-12-06', checkOut: '2026-12-09', adults: 2, children: 0, rooms: 1, budget: '6000–8500', notes: 'Business trip, breakfast preferred' });
   c.hotels = [
-    newHotel(c, { hotelName: 'Ramada Ahmedabad', address: 'Opp Prahlad Nagar Garden, S.G. Highway, Ahmedabad 380015, Gujarat, IN', checkIn: '2026-12-06', checkOut: '2026-12-07', mealPlan: 'BREAKFAST', roomType: 'Standard Double Room', price: 5800, cancellation: 'Free cancellation till 02nd Dec.', source: 'sample', selected: true }),
-    newHotel(c, { hotelName: 'Aju Imperial Hotel', address: 'Survey no.414, Village- Jalisana Taluka- Mandal, District- Ahmedabad 382120', checkIn: '2026-12-07', checkOut: '2026-12-08', mealPlan: 'Not available', roomType: 'Deluxe Room', price: 6300, cancellation: 'Free cancellation till 3rd Dec.', source: 'sample' }),
-    newHotel(c, { hotelName: 'Hilton Garden Inn Surat City Centre', address: 'City Survey No : 7/39, Opposite Railway Station , Surat, India', checkIn: '2026-12-08', checkOut: '2026-12-09', mealPlan: 'BREAKFAST', roomType: 'King Guest Room', price: 8200, cancellation: 'Free cancellation till 6th Dec.', source: 'sample' })
+    newHotel(c, { destination: 'Ahmedabad', hotelName: 'Ramada Ahmedabad', address: 'Opp Prahlad Nagar Garden, S.G. Highway, Ahmedabad 380015, Gujarat, IN', checkIn: '2026-12-06', checkOut: '2026-12-07', mealPlan: 'Breakfast', roomType: 'Standard Double Room', priceShown: 5300, margin: 500, occupancy: 'Double', freeCancelTill: '2026-12-02', source: 'sample', selected: true }),
+    newHotel(c, { destination: 'Ahmedabad', hotelName: 'Aju Imperial Hotel', address: 'Survey no.414, Village- Jalisana Taluka- Mandal, District- Ahmedabad 382120', checkIn: '2026-12-07', checkOut: '2026-12-08', mealPlan: 'Room Only', roomType: 'Deluxe Room', priceShown: 5800, margin: 500, occupancy: 'Double', freeCancelTill: '2026-12-03', source: 'sample' }),
+    newHotel(c, { destination: 'Surat', hotelName: 'Hilton Garden Inn Surat City Centre', address: 'City Survey No : 7/39, Opposite Railway Station , Surat, India', checkIn: '2026-12-08', checkOut: '2026-12-09', mealPlan: 'Breakfast', roomType: 'King Guest Room', priceShown: 7700, margin: 500, occupancy: 'Double', freeCancelTill: '2026-12-06', source: 'sample' })
   ];
   c.quoteGenerated = true;
   c.vouchers = [buildVoucher(c, { hotelName: 'Ramada Ahmedabad', confirmationNo: 'NH70123456789', guestNames: ['Amit Verma', 'Neha Verma'] })];
@@ -668,6 +819,11 @@ document.addEventListener('click', async e => {
     case 'add-hotel': c.hotels.push(newHotel(c)); await DB.put(c); render(); { const cards = document.querySelectorAll('#hotelForms .card'); cards[cards.length - 1]?.scrollIntoView({ behavior: 'smooth', block: 'center' }); cards[cards.length - 1]?.querySelector('input')?.focus(); } break;
     case 'del-hotel': c.hotels = c.hotels.filter(h => h.id !== el.dataset.id); if (!c.hotels.length) c.quoteGenerated = false; await DB.put(c); render(); break;
     case 'gen-quote': genQuote(); break;
+    case 'apply-margin': {
+      const m = num($('#marginAll')?.value) || 0;
+      S.defaultMargin = m; saveSettings(); c.hotels.forEach(h => { h.margin = m; }); await DB.put(c);
+      const y = scrollY; render(); scrollTo(0, y); toast(`Margin of ${inr(m)} per room/night applied to all hotels`); break;
+    }
     case 'zoom': $('#lightbox img').src = el.src; $('#lightbox').style.display = 'flex'; break;
     case 'q-copy': await copyRich(quoteEmailHTML(c), quoteText(c)); toast('Copied! Paste it into the Gmail or Outlook message body with Ctrl+V'); break;
     case 'q-mail': await copyRich(quoteEmailHTML(c), quoteText(c)); window.open(gmailURL(c.req.email, `Hotel Options – ${c.req.destination || ''}`.trim(), ''), '_blank'); toast('Gmail opened. The table is copied: paste it into the body with Ctrl+V'); break;
@@ -685,6 +841,11 @@ document.addEventListener('click', async e => {
     case 'del-voucher': if (confirm('Delete this voucher?')) { c.vouchers = c.vouchers.filter(v => v.id !== el.dataset.id); view.voucherId = null; await DB.put(c); render(); } break;
     case 'v-print': case 'v-pdf': case 'v-gmail': case 'v-mail': case 'v-sent': {
       const v = c.vouchers.find(x => x.id === view.voucherId) || c.vouchers[c.vouchers.length - 1]; if (!v) break;
+      if (a !== 'v-sent') { // issuing the voucher: issued date = today
+        v.issueDate = todayISO(); saveSoon(c);
+        const ii = document.querySelector('[data-k="issueDate"]'); if (ii) ii.value = v.issueDate;
+        $('#voucherRender').innerHTML = voucherHTML(v);
+      }
       const fname = `Voucher_${safeName(v.hotelName)}_${safeName(v.leadPax)}.pdf`, subj = `Accommodation Voucher – ${v.hotelName}`;
       if (a === 'v-print') printHTML(voucherHTML(v), fname.replace('.pdf', ''));
       if (a === 'v-pdf') makePDF(voucherHTML(v), fname);
@@ -716,15 +877,20 @@ document.addEventListener('click', async e => {
 
 function genQuote() {
   const c = cur(); if (!c || !c.hotels.length) return;
-  const missing = c.hotels.filter(h => !h.hotelName.trim());
-  if (missing.length) return toast('Enter a name for every hotel', 'err');
+  for (const [i, h] of c.hotels.entries()) {
+    const label = h.hotelName || `hotel ${i + 1}`;
+    const focus = k => { const el = document.querySelector(`[data-hotel="${h.id}"][data-k="${k}"]`); if (el) { el.closest('.fld')?.classList.add('need'); el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.focus(); } };
+    if (!String(h.hotelName).trim()) { toast(`Enter the hotel name for hotel ${i + 1}`, 'err'); return focus('hotelName'); }
+    if (finalTariff(h) === '') { toast(`Enter the price for ${label}`, 'err'); return focus('priceShown'); }
+    if (!cancelText(h)) { toast(`Enter the free cancellation deadline for ${label}, or mark it non-refundable`, 'err'); return focus('freeCancelTill'); }
+  }
   c.quoteGenerated = true; DB.put(c);
   $('#quoteOut').innerHTML = quoteCardHTML(c);
   $('#quoteOut').scrollIntoView({ behavior: 'smooth', block: 'start' });
   toast('Quotation ready ✓');
 }
 
-const valOf = t => t.type === 'number' ? (t.value === '' ? '' : Number(t.value)) : t.value;
+const valOf = t => t.type === 'checkbox' ? t.checked : t.type === 'number' ? (t.value === '' ? '' : Number(t.value)) : t.value;
 document.addEventListener('input', e => {
   const t = e.target;
   if (t.id === 'search') { view.q = t.value; $('#caseTable').innerHTML = caseRows(); return; }
@@ -737,6 +903,8 @@ document.addEventListener('input', e => {
   } else if (t.dataset.hotel) {
     const h = c.hotels.find(x => x.id === t.dataset.hotel); if (!h) return;
     h[t.dataset.k] = valOf(t); saveSoon(c);
+    if (t.value && t.type !== 'checkbox') t.closest('.fld')?.classList.remove('need');
+    updateHotelUI(h, t.dataset.k);
     if (c.quoteGenerated && $('#quoteRender')) $('#quoteRender').innerHTML = quoteHTML(c);
   } else if (t.dataset.voucher) {
     const v = c.vouchers.find(x => x.id === t.dataset.voucher); if (!v) return;
@@ -760,7 +928,7 @@ document.addEventListener('change', async e => {
       if (!confirm(`Restore ${data.cases.length} customers? Customers with the same ID will be overwritten.`)) return;
       for (const x of data.cases) await DB.put(x);
       if (data.settings) { S = { ...S, ...data.settings, geminiKey: S.geminiKey }; saveSettings(); }
-      cases = await DB.all(); render(); toast('Backup restored ✓');
+      cases = (await DB.all()).map(migrateCase); render(); toast('Backup restored ✓');
     } catch (err) { toast('Restore failed: ' + err.message, 'err'); }
     t.value = '';
   }
@@ -783,7 +951,7 @@ document.addEventListener('paste', e => {
 
 /* ================= Boot ================= */
 (async () => {
-  try { await DB.open(); cases = await DB.all(); }
+  try { await DB.open(); cases = (await DB.all()).map(migrateCase); }
   catch (e) { $('#app').innerHTML = `<div class="card empty">Browser storage is not available (${esc(e.message)}). Please turn off private/incognito mode and try again.</div>`; return; }
   render();
 })();
