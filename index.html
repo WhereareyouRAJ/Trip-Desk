@@ -578,7 +578,9 @@ async function geminiCall(model, parts, json, schema) {
   return (j.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
 }
 // Errors that mean "this model is not usable with this key", so the next model is worth trying.
-const tryNextModel = e => [404, 429, 403].includes(e.status) || /free tier|quota|not found|not supported|limit: ?0|unavailable/i.test(e.detail || '');
+const isBusy = e => [500, 502, 503, 504].includes(e.status) || /high demand|overloaded|unavailable|try again later/i.test(e.detail || '');
+const tryNextModel = e => isBusy(e) || [404, 429, 403].includes(e.status) || /free tier|quota|not found|not supported|limit: ?0/i.test(e.detail || '');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function withWorkingModel(fn) {
   if (!S.geminiKey.trim()) throw new Error('No Gemini API key');
   let list = [];
@@ -587,7 +589,12 @@ async function withWorkingModel(fn) {
   let last;
   for (const model of candidates) {
     try {
-      const out = await fn(model);
+      let out;
+      // A busy model (503 "high demand") usually recovers in seconds: retry it twice before moving on.
+      for (let attempt = 0; ; attempt++) {
+        try { out = await fn(model); break; }
+        catch (e) { if (isBusy(e) && attempt < 2) { await sleep(2000 * (attempt + 1)); continue; } throw e; }
+      }
       if (model !== S.geminiModel) { S.geminiModel = model; saveSettings(); toast('Switched to Gemini model: ' + model); }
       return out;
     } catch (e) {
